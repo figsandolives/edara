@@ -109,7 +109,7 @@ function mountOfferAdminPage(kind) {
         <div class="co-timer"><small>متبقي (يظهر للعميل)</small><strong dir="ltr" data-co-expires="${row.shownExpiresAt || row.expiresAt}">${remaining(row.shownExpiresAt || row.expiresAt)}</strong></div></div>
       <div class="co-card-meta">
         <span>الخصم: <b>${esc(row.label)}</b></span>
-        ${product ? `<span>السعر: <b>${money(row.priceBefore)}</b> ← <b>${money(row.priceAfter)}</b></span>` : `<span>قيمة السلة: <b>${money(row.cartValue)}</b></span>`}
+        ${product ? (row.priceBefore == null ? `<span>السعر: <b>حسب الخيارات</b></span>` : `<span>السعر: <b>${money(row.priceBefore)}</b> ← <b>${money(row.priceAfter)}</b></span>`) : `<span>قيمة السلة: <b>${money(row.cartValue)}</b></span>`}
         <span>شغال فعلياً حتى: ${esc(date(row.expiresAt))}</span>
         <span>أُرسلت: ${esc(date(row.sentAt))}</span>
         <span>${row.openedAt ? `فتح الرابط ✓ ${esc(date(row.openedAt))}` : "لم يفتح الرابط بعد"}</span>
