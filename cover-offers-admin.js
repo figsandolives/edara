@@ -32,6 +32,7 @@ function coverOfferDealText(offer) {
 function coverExtras(raw) {
   return {
     video: clean(raw?.video), videoPoster: clean(raw?.videoPoster),
+    innerVideo: clean(raw?.innerVideo), innerVideoPoster: clean(raw?.innerVideoPoster),
     audience: raw?.audience === "testers" ? "testers" : "all",
     productLayout: raw?.productLayout === "list" ? "list" : "grid",
     testPhones: (Array.isArray(raw?.testPhones) ? raw.testPhones : []).map(phone => String(phone).replace(/\D/g, "").slice(-8)).filter(phone => phone.length === 8),
@@ -78,6 +79,15 @@ function coverOffersFieldsMarkup() {
       <button type="button" class="secondary hidden" id="coverVideoRemove">إزالة الفيديو</button>
     </div>
     <small id="coverVideoStatus"></small>
+  </div>
+  <div class="cover-image-field cover-video-field" id="coverInnerVideoField">
+    <strong>فيديو داخل الغلاف <small>اختياري</small></strong>
+    <small>يظهر أعلى صفحة الغلاف بدل فيديو الغلاف، مثل حركة الشعار فقط ثم ثبات على الشعار ويتكرر. بدونه يظهر فيديو الغلاف نفسه.</small>
+    <div class="cover-video-actions">
+      <label class="secondary cover-file-btn"><span id="coverInnerVideoLabel">اختيار فيديو</span><input id="coverInnerVideoInput" type="file" accept="video/mp4" hidden></label>
+      <button type="button" class="secondary hidden" id="coverInnerVideoRemove">إزالة الفيديو</button>
+    </div>
+    <small id="coverInnerVideoStatus"></small>
   </div>
   <label class="cover-layout-field">شكل المنتجات داخل الغلاف
     <select id="coverProductLayout"><option value="grid">٣ منتجات في السطر (المعتاد)</option><option value="list">كل منتج سطر (مثل العروض)</option></select>
@@ -139,6 +149,9 @@ function syncCoverExtrasFields() {
   $("#coverVideoStatus").textContent = coverDraft.video ? "الفيديو الحالي محفوظ" : "";
   $("#coverVideoLabel").textContent = coverDraft.video ? "تغيير الفيديو" : "اختيار فيديو";
   $("#coverVideoRemove").classList.toggle("hidden", !coverDraft.video);
+  $("#coverInnerVideoStatus").textContent = coverDraft.innerVideo ? "الفيديو الحالي محفوظ" : "";
+  $("#coverInnerVideoLabel").textContent = coverDraft.innerVideo ? "تغيير الفيديو" : "اختيار فيديو";
+  $("#coverInnerVideoRemove").classList.toggle("hidden", !coverDraft.innerVideo);
   renderCoverOffersList();
 }
 function readTestPhones() {
@@ -146,13 +159,13 @@ function readTestPhones() {
 }
 
 // صورة ثابتة من منتصف الفيديو (تطلع لحظة التحميل وكصورة الغلاف الاحتياطية).
-async function coverVideoPoster(file) {
+async function coverVideoPoster(file, at = 0.15) {
   const url = URL.createObjectURL(file);
   try {
     const video = document.createElement("video");
     video.muted = true; video.playsInline = true; video.preload = "auto"; video.src = url;
     await new Promise((resolve, reject) => { video.onloadedmetadata = resolve; video.onerror = () => reject(new Error("تعذر قراءة الفيديو")); });
-    video.currentTime = Math.min(Math.max(1, video.duration * 0.15), Math.max(0, video.duration - 0.1));
+    video.currentTime = Math.min(Math.max(at > 0.5 ? 0 : 1, video.duration * at), Math.max(0, video.duration - 0.1));
     await new Promise(resolve => { video.onseeked = resolve; setTimeout(resolve, 4000); });
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 1600 / (video.videoWidth || 1600));
@@ -174,7 +187,7 @@ async function coverVideoPoster(file) {
     baseOpenCoverDialog(id);
     Object.assign(coverDraft, coverExtras(coverDraft));
     $("#coverOfferProducts").innerHTML = products.filter(product => product.active !== false).map(product => `<option value="${escapeHtml(productLabel(product))}"></option>`).join("");
-    $("#coverVideoInput").value = "";
+    $("#coverVideoInput").value = ""; $("#coverInnerVideoInput").value = "";
     syncCoverExtrasFields();
     renderCoverDialogPreview();
   };
@@ -204,6 +217,27 @@ async function coverVideoPoster(file) {
       status.textContent = "تم رفع الفيديو";
       renderCoverDialogPreview();
     } catch (error) { status.textContent = error.message || "تعذر رفع الفيديو"; }
+  });
+  $("#coverInnerVideoInput").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const status = $("#coverInnerVideoStatus");
+    if (!/mp4$/i.test(file.type) && !/\.mp4$/i.test(file.name)) { status.textContent = "اختر فيديو بصيغة MP4"; return; }
+    if (file.size > COVER_VIDEO_MAX_BYTES) { status.textContent = `حجم الفيديو ${(file.size / 1048576).toFixed(1)} ميجا. الحد 8 ميجا، اضغطه ثم ارفعه.`; return; }
+    try {
+      status.textContent = "جارٍ رفع الفيديو…";
+      const video = await uploadPlatformAsset(`orderingPlatform/catalog/appearance/covers/${coverDraft.id}-inner-video-${Date.now()}.mp4`, file);
+      // صورة آخر الفيديو (الشعار كامل) تطلع لحظة التحميل.
+      const poster = await coverVideoPoster(file, 0.95).catch(() => "");
+      coverDraft.innerVideo = video; coverDraft.innerVideoPoster = poster;
+      syncCoverExtrasFields();
+      status.textContent = "تم رفع الفيديو";
+    } catch (error) { status.textContent = error.message || "تعذر رفع الفيديو"; }
+  });
+  $("#coverInnerVideoRemove").addEventListener("click", () => {
+    if (!confirm("إزالة الفيديو داخل الغلاف؟ يرجع يظهر فيديو الغلاف نفسه.")) return;
+    coverDraft.innerVideo = ""; coverDraft.innerVideoPoster = "";
+    syncCoverExtrasFields();
   });
   $("#coverVideoRemove").addEventListener("click", () => {
     if (!confirm("إزالة فيديو الغلاف؟ يرجع الغلاف لصورته.")) return;
