@@ -39,6 +39,7 @@ let headings = [];
 let covers = [];
 // الشريط المتحرك أعلى المنصة. منطقه في strip-admin.js
 let qualityStrip = null;
+let newArrivalsEnabled = true;
 let precautionQuestions = []; // الأسئلة الاحترازية (precautions-admin.js)
 let restaurantEnabled = true;
 let products = [];
@@ -480,6 +481,7 @@ function applyRemoteCatalog(catalog) {
   headings = Array.isArray(catalog?.headings) ? catalog.headings : [];
   covers = typeof normalizeAdminCovers === "function" ? normalizeAdminCovers(catalog?.covers) : (Array.isArray(catalog?.covers) ? catalog.covers : []);
   qualityStrip = catalog?.qualityStrip && typeof catalog.qualityStrip === "object" ? catalog.qualityStrip : null;
+  newArrivalsEnabled = catalog?.newArrivalsEnabled !== false;
   precautionQuestions = typeof normalizePrecautionQuestions === "function" ? normalizePrecautionQuestions(catalog?.precautionQuestions) : (Array.isArray(catalog?.precautionQuestions) ? catalog.precautionQuestions : []);
   if (typeof renderStripSettings === "function") renderStripSettings();
   restaurantEnabled = catalog?.restaurantEnabled !== false;
@@ -642,7 +644,13 @@ function changeNewArrivals(items) {
 $("#newArrivalsPage")?.addEventListener("click", () => {
   if (!catalogLoaded || !adminToken) return;
   renderNewArrivalsAdmin();
+  $("#newArrivalsEnabled").checked = newArrivalsEnabled;
   $("#newArrivalsDialog").showModal();
+});
+// إخفاء أو إظهار شريط «جديدنا» كله في المتجر (المنتجات تبقى معلّمة «جديد»).
+$("#newArrivalsEnabled")?.addEventListener("change", event => {
+  newArrivalsEnabled = event.target.checked;
+  markDirty(newArrivalsEnabled ? "جارٍ إظهار شريط «جديدنا»…" : "جارٍ إخفاء شريط «جديدنا»…");
 });
 
 document.addEventListener("click", event => {
@@ -833,7 +841,7 @@ async function writeCatalog() {
     baseVersion: catalogBaseVersion,
     categories: categories.map((category, index) => ({ ...category, order: index + 1 })), headings, restaurantEnabled,
     products: downloadableProducts(), deliveryAreas: deliveryAreas.map((area, index) => ({ ...area, name: area.nameAr, order: index + 1 })),
-    appearance: catalogAppearancePayload(), advertisement: normalizeAdvertisement(advertisement), productFilters, covers, precautionQuestions, ...(qualityStrip ? { qualityStrip } : {}),
+    appearance: catalogAppearancePayload(), advertisement: normalizeAdvertisement(advertisement), productFilters, covers, precautionQuestions, newArrivalsEnabled, ...(qualityStrip ? { qualityStrip } : {}),
     ...(toastPreparationMigrationComplete ? { toastPreparationMigrationV1: true } : {}),
     ...(breadSizeOptionsMigrationComplete ? { breadSizeOptionsMigrationV1: true } : {}),
     ...(productOptionIdsIsolationMigrationComplete ? { productOptionIdsIsolationV1: true } : {}),

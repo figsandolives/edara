@@ -60,3 +60,6 @@
 #newArrivalsStatus {
   color: #345449;
 }
+
+/* مفتاح إظهار/إخفاء الشريط كله */
+.new-arrivals-switch{margin:4px 0 10px!important;padding:10px 12px;border:1px solid #cfe0d6;border-radius:12px;background:#f5faf6;cursor:pointer}
