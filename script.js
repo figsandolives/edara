@@ -306,6 +306,7 @@ function normalizeData() {
       catalogType: catalogTypeOf(category),
       active: category.active !== false,
       sectionImage: clean(category.sectionImage),
+      ...(["grid", "list"].includes(category.productLayout) ? { productLayout: category.productLayout } : {}),
       order: Number(category.order) || index + 1
     }))
     .sort((a, b) => Number(a.order) - Number(b.order))
@@ -961,6 +962,7 @@ function openCategoryDialog(category = null) {
   $("#categoryNameAr").value = category?.nameAr || "";
   $("#categoryNameEn").value = category?.nameEn || "";
   $("#categoryCatalogType").value = category ? catalogTypeOf(category) : "bakery";
+  $("#categoryProductLayout").value = ["grid", "list"].includes(category?.productLayout) ? category.productLayout : "";
   $("#categorySectionImageUrl").value = category?.sectionImage || "";
   $("#categorySectionImage").value = "";
   renderCategorySectionImagePreview(category?.sectionImage || "");
@@ -998,6 +1000,7 @@ async function saveCategory(event) {
   const nameEn = clean($("#categoryNameEn").value);
   if (!nameAr || !nameEn) return toast("اكتب اسم القسم باللغتين");
   const catalogType = $("#categoryCatalogType").value === "restaurant" ? "restaurant" : "bakery";
+  const productLayout = ["grid", "list"].includes($("#categoryProductLayout").value) ? $("#categoryProductLayout").value : "";
   const id = existingId || `category-${Date.now().toString(36)}`;
   const storedImage = existingId ? clean(categories.find(item => item.id === existingId)?.sectionImage) : "";
   const previousImage = clean($("#categorySectionImageUrl").value);
@@ -1014,9 +1017,9 @@ async function saveCategory(event) {
   }
   if (existingId) {
     const category = categories.find((item) => item.id === existingId);
-    if (category) Object.assign(category, { nameAr, nameEn, sectionImage, catalogType });
+    if (category) Object.assign(category, { nameAr, nameEn, sectionImage, catalogType, productLayout });
   } else {
-    categories.push({ id, nameAr, nameEn, sectionImage, catalogType, active: true, order: categories.length + 1 });
+    categories.push({ id, nameAr, nameEn, sectionImage, catalogType, productLayout, active: true, order: categories.length + 1 });
     openCategories.add(id);
   }
   $("#categoryDialog").close();

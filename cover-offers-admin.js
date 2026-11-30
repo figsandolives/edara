@@ -33,6 +33,7 @@ function coverExtras(raw) {
   return {
     video: clean(raw?.video), videoPoster: clean(raw?.videoPoster),
     audience: raw?.audience === "testers" ? "testers" : "all",
+    productLayout: raw?.productLayout === "list" ? "list" : "grid",
     testPhones: (Array.isArray(raw?.testPhones) ? raw.testPhones : []).map(phone => String(phone).replace(/\D/g, "").slice(-8)).filter(phone => phone.length === 8),
     offers: (Array.isArray(raw?.offers) ? raw.offers : []).map(cleanCoverOffer)
   };
@@ -78,6 +79,10 @@ function coverOffersFieldsMarkup() {
     </div>
     <small id="coverVideoStatus"></small>
   </div>
+  <label class="cover-layout-field">شكل المنتجات داخل الغلاف
+    <select id="coverProductLayout"><option value="grid">٣ منتجات في السطر (المعتاد)</option><option value="list">كل منتج سطر (مثل العروض)</option></select>
+    <small>في الهاتف. كل قسم يقدر يختار شكل غير من «تعديل القسم».</small>
+  </label>
   <div class="cover-audience-field">
     <label class="cover-switch"><input id="coverTesters" type="checkbox"> <span><b>تجربة: يظهر لأرقام محددة فقط</b><small>باقي العملاء ما يشوفون الغلاف ولا يقدرون يطلبون عروضه لين تطفي هالخيار (نشر للكل).</small></span></label>
     <label class="cover-test-phones hidden" id="coverTestPhonesWrap">أرقام التجربة <small>افصل بينها بفاصلة</small><input id="coverTestPhones" dir="ltr" placeholder="50203306"></label>
@@ -128,6 +133,7 @@ function syncCoverExtrasFields() {
   if (!coverDraft) return;
   const testers = coverDraft.audience === "testers";
   $("#coverTesters").checked = testers;
+  $("#coverProductLayout").value = coverDraft.productLayout === "list" ? "list" : "grid";
   $("#coverTestPhonesWrap").classList.toggle("hidden", !testers);
   $("#coverTestPhones").value = (coverDraft.testPhones || []).join("، ");
   $("#coverVideoStatus").textContent = coverDraft.video ? "الفيديو الحالي محفوظ" : "";
@@ -178,6 +184,7 @@ async function coverVideoPoster(file) {
     if (event.target.checked && !(coverDraft.testPhones || []).length) coverDraft.testPhones = ["50203306"];
     syncCoverExtrasFields(); renderCoverDialogPreview();
   });
+  $("#coverProductLayout").addEventListener("change", event => { coverDraft.productLayout = event.target.value === "list" ? "list" : "grid"; });
   $("#coverTestPhones").addEventListener("change", () => { coverDraft.testPhones = readTestPhones(); syncCoverExtrasFields(); renderCoverDialogPreview(); });
 
   $("#coverVideoInput").addEventListener("change", async event => {

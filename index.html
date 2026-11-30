@@ -350,6 +350,10 @@
         <select id="categoryCatalogType"><option value="bakery">المخبز</option><option value="restaurant">المطعم</option></select>
         <small>طلب أي صنف من قسم يخص المطعم يجعل الفاتورة فاتورة مطعم.</small>
       </label>
+      <label>شكل المنتجات داخل القسم
+        <select id="categoryProductLayout"><option value="">حسب الغلاف</option><option value="grid">٣ منتجات في السطر (المعتاد)</option><option value="list">كل منتج سطر (مثل العروض)</option></select>
+        <small>في الهاتف. «حسب الغلاف» يتبع إعداد الغلاف اللي فيه القسم.</small>
+      </label>
       <input id="categorySectionImageUrl" type="hidden">
       <label>الصورة التوضيحية للقسم (PNG أو صورة أخرى)
         <input id="categorySectionImage" type="file" accept="image/png,image/jpeg,image/webp">
@@ -514,10 +518,10 @@
   </dialog>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="training-mode.js?v=coupons-20261026-training-1"></script>
-  <script src="script.js?v=20261119-catalog-conflict"></script>
+  <script src="script.js?v=20261130-layout"></script>
   <script src="imagemap-admin.js?v=2"></script>
   <script src="covers-admin.js?v=20261028-name-scale-1"></script>
-  <script src="cover-offers-admin.js?v=1"></script>
+  <script src="cover-offers-admin.js?v=2"></script>
   <script src="strip-admin.js?v=20261119-visibility"></script>
   <script src="live-visitors.js?v=20261019-live-2"></script>
   <script src="training-review.js?v=20261026-training-1"></script>
