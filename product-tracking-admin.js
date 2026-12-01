@@ -6,6 +6,9 @@
   let trackingFilter = "all";
   let trackingSearch = "";
 
+  // بالإنجليزي نعرض الاسم الإنجليزي (ولو ناقص نرجع للعربي)
+  const isEnglish = () => { try { return localStorage.getItem("adminLang") === "en"; } catch { return false; } };
+  const pick = (ar, en) => (isEnglish() ? (en || ar) : (ar || en)) || "";
   const sectionOf = product => categories.find(category => category.id === product.category);
   const isStopped = product => product.active === false;
   const isUnavailable = product => (product.availability?.status || "available") !== "available";
@@ -70,7 +73,7 @@
       const tags = isUnavailable(product) ? `<span class="tracking-tag stopped">${status === "unavailable" ? "غير متوفر" : "نفذت الكمية"}</span>` : "";
       return `<li class="${isUnavailable(product) ? "inactive" : ""}" data-tracking-product="${id}">
         ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : `<span class="tracking-noimg"></span>`}
-        <div class="tracking-name"><strong>${escapeHtml(product.name || product.nameEn || product.id)}</strong><small>${escapeHtml(section?.nameAr || "")} · ${Number(product.price || 0).toFixed(3)} د.ك</small>${tags ? `<div class="tracking-tags">${tags}</div>` : ""}</div>
+        <div class="tracking-name"><strong>${escapeHtml(pick(product.name, product.nameEn) || product.id)}</strong><small>${escapeHtml(pick(section?.nameAr, section?.nameEn))} · ${Number(product.price || 0).toFixed(3)} ${isEnglish() ? "KWD" : "د.ك"}</small>${tags ? `<div class="tracking-tags">${tags}</div>` : ""}</div>
         <div class="tracking-actions">
           ${availabilityButtons(product)}
           <button type="button" data-tracking-edit="${id}">تعديل</button>
@@ -114,6 +117,8 @@
     setProductAvailability(select.dataset.availabilitySelect, select.value, true);
     renderProductTracking();
   });
+  // لما يتغير زر اللغة نعيد رسم الأسماء باللغة الجديدة
+  document.addEventListener("click", event => { if (event.target.closest("[data-lang-toggle]") && dialog.open) setTimeout(renderProductTracking); });
   // بعد حفظ/إغلاق نافذة تعديل المنتج نحدّث القائمة
   $("#productDialog")?.addEventListener("close", () => { if (dialog.open) renderProductTracking(); });
 })();
