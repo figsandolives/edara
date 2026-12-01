@@ -12,9 +12,8 @@
   const isSectionHidden = product => sectionOf(product)?.active === false;
   const FILTERS = {
     all: () => true,
-    stopped: isStopped,
-    unavailable: isUnavailable,
-    section: isSectionHidden
+    // «الموقوفة» = المعروضة بالموقع لكن عليها نفاد الكمية / غير متوفر
+    stopped: isUnavailable
   };
 
   // المنتجات المعروضة في الموقع = اللي داخل الأغلفة فقط
@@ -32,10 +31,10 @@
       }
     }
     products.forEach(product => { if (categoryIds.has(String(product.category))) ids.add(String(product.id)); });
-    // ونستبعد المنتجات اللي قسمها مخفي (ما تظهر بالموقع أصلاً)
+    // ونستبعد المنتج غير المفعّل أو اللي قسمه مخفي (ما يظهر بالموقع أصلاً)
     for (const id of [...ids]) {
       const product = products.find(item => String(item.id) === id);
-      if (!product || !sectionOf(product) || isSectionHidden(product)) ids.delete(id);
+      if (!product || isStopped(product) || !sectionOf(product) || isSectionHidden(product)) ids.delete(id);
     }
     return ids;
   }
@@ -59,7 +58,7 @@
     }
     const list = searched.filter(FILTERS[trackingFilter])
       // الموقوفة أولاً ثم حسب القسم والترتيب
-      .sort((a, b) => (isStopped(b) - isStopped(a))
+      .sort((a, b) => (isUnavailable(b) - isUnavailable(a))
         || (Number(sectionOf(a)?.order) || 9999) - (Number(sectionOf(b)?.order) || 9999)
         || (Number(a.order) || 0) - (Number(b.order) || 0));
     $("#productTrackingEmpty").classList.toggle("hidden", Boolean(list.length));
@@ -67,18 +66,13 @@
       const id = escapeHtml(product.id);
       const section = sectionOf(product);
       const image = imageSource(product);
-      const tags = [
-        isStopped(product) ? `<span class="tracking-tag stopped">موقوف</span>` : "",
-        isSectionHidden(product) ? `<span class="tracking-tag section">القسم مخفي</span>` : "",
-        section ? "" : `<span class="tracking-tag section">بدون قسم</span>`
-      ].join("");
-      return `<li class="${isStopped(product) ? "inactive" : ""}" data-tracking-product="${id}">
+      const status = product.availability?.status;
+      const tags = isUnavailable(product) ? `<span class="tracking-tag stopped">${status === "unavailable" ? "غير متوفر" : "نفذت الكمية"}</span>` : "";
+      return `<li class="${isUnavailable(product) ? "inactive" : ""}" data-tracking-product="${id}">
         ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : `<span class="tracking-noimg"></span>`}
         <div class="tracking-name"><strong>${escapeHtml(product.name || product.nameEn || product.id)}</strong><small>${escapeHtml(section?.nameAr || "")} · ${Number(product.price || 0).toFixed(3)} د.ك</small>${tags ? `<div class="tracking-tags">${tags}</div>` : ""}</div>
         <div class="tracking-actions">
-          ${toggleButton("tracking-product", product.id, product.active !== false)}
           ${availabilityButtons(product)}
-          ${isSectionHidden(product) ? `<button type="button" data-tracking-show-section="${escapeHtml(section.id)}">إظهار القسم</button>` : ""}
           <button type="button" data-tracking-edit="${id}">تعديل</button>
         </div>
       </li>`;
