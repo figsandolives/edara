@@ -17,6 +17,29 @@
     section: isSectionHidden
   };
 
+  // المنتجات المعروضة في الموقع = اللي داخل الأغلفة فقط
+  // (أقسام الغلاف أو أقسام عناوينه، ومنتجات الغلاف المفلتر).
+  function coverProductIds() {
+    const ids = new Set();
+    const categoryIds = new Set();
+    for (const cover of (typeof covers !== "undefined" ? covers : [])) {
+      if (cover.filtered) { (cover.products || []).forEach(entry => ids.add(String(entry.productId))); continue; }
+      for (const item of cover.items || []) {
+        if (item.type === "heading") {
+          const heading = headings.find(entry => String(entry.id) === String(item.id));
+          [...(heading?.categoryIds || []), ...(heading?.subheadings || []).flatMap(group => group.categoryIds || [])].forEach(id => categoryIds.add(String(id)));
+        } else categoryIds.add(String(item.id));
+      }
+    }
+    products.forEach(product => { if (categoryIds.has(String(product.category))) ids.add(String(product.id)); });
+    // ونستبعد المنتجات اللي قسمها مخفي (ما تظهر بالموقع أصلاً)
+    for (const id of [...ids]) {
+      const product = products.find(item => String(item.id) === id);
+      if (!product || !sectionOf(product) || isSectionHidden(product)) ids.delete(id);
+    }
+    return ids;
+  }
+
   function matchesSearch(product) {
     const query = trackingSearch.trim().toLocaleLowerCase();
     if (!query) return true;
@@ -26,7 +49,8 @@
   }
 
   function renderProductTracking() {
-    const searched = products.filter(matchesSearch);
+    const inCovers = coverProductIds();
+    const searched = products.filter(product => inCovers.has(String(product.id)) && matchesSearch(product));
     for (const button of $$("[data-tracking-filter]", dialog)) {
       const key = button.dataset.trackingFilter;
       button.classList.toggle("active", key === trackingFilter);
