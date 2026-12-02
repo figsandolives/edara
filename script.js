@@ -5,10 +5,32 @@ const DB_NAME = "figsOlivesStoreAssets";
 const DB_STORE = "assets";
 const ADMIN_EMAILS = new Set(["sultan.figsolives@gmail.com", "figsandolives.kw@gmail.com"]);
 const API_BASE = "https://162-35-27-249.sslip.io/platform-api";
-let adminToken = sessionStorage.getItem("figsAdminSession") || "";
+// جلسة الإدارة تنحفظ في localStorage (تبقى بين التبويبات وبعد إغلاق المتصفح) وتتجدد وهي مفتوحة.
+// نسخة التدريب لها مفتاح منفصل عشان ما تختلط جلسة المتدرب بجلسة المدير في نفس المتصفح.
+const adminSessionKey = (training = window.TRAINING_MODE) => training ? "figsTrainingSession" : "figsAdminSession";
+function readStoredAdminToken() {
+  try { return localStorage.getItem(adminSessionKey()) || sessionStorage.getItem("figsAdminSession") || ""; } catch { return ""; }
+}
+function storeAdminToken(token, training = window.TRAINING_MODE) {
+  if (training === Boolean(window.TRAINING_MODE)) adminToken = token || "";
+  try {
+    if (token) localStorage.setItem(adminSessionKey(training), token); else localStorage.removeItem(adminSessionKey(training));
+    sessionStorage.removeItem("figsAdminSession");
+  } catch {}
+}
+function adminTokenClaims(token = adminToken) {
+  try { return JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) || {}; } catch { return {}; }
+}
+const adminTokenExpired = (token = adminToken) => !token || !(Number(adminTokenClaims(token).exp) * 1000 > Date.now() + 5000);
+let adminToken = readStoredAdminToken();
+// true بعد ما يدخل المدير وينفتح الكتالوج: من هني أي انتهاء للجلسة يفتح نافذة الدخول فوراً
+// ويوقف الطلب لين يدخل، وبعدها يكمل نفس الطلب بالجلسة الجديدة (ما يضيع شي).
+let adminSignedIn = false;
 async function adminRequest(path, options = {}) {
-  const headers = { Accept: "application/json", ...(options.headers || {}), ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}) };
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (adminSignedIn && adminTokenExpired()) await requireAdminRelogin();
+  const send = () => fetch(`${API_BASE}${path}`, { ...options, headers: { Accept: "application/json", ...(options.headers || {}), ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}) } });
+  let response = await send();
+  if (response.status === 401 && adminSignedIn) { await requireAdminRelogin(); response = await send(); }
   if (response.status === 401) throw new Error("انتهت جلسة الإدارة؛ سجّل الدخول مرة أخرى");
   return response;
 }
@@ -533,16 +555,31 @@ async function loadData() {
   // لو وصل الكتالوج ناقص (نت ضعيف) لا نعرض صفحة فاضية ولا نحفظها فوق المنتجات.
   if (!isValidRemoteCatalog(remoteCatalog)) throw new Error("ما وصل الكتالوج كامل من الخادم؛ حدّث الصفحة");
   applyRemoteCatalog(remoteCatalog);
+  applyCatalogFlags(remoteCatalog);
+  catalogBasePayload = buildCatalogPayload();
   catalogLoaded = true;
-  toastPreparationMigrationComplete = remoteCatalog.toastPreparationMigrationV1 === true;
-  breadSizeOptionsMigrationComplete = remoteCatalog.breadSizeOptionsMigrationV1 === true;
-  productOptionIdsIsolationMigrationComplete = remoteCatalog.productOptionIdsIsolationV1 === true;
-  catalogMergeOrderMigrationComplete = remoteCatalog.catalogMergeOrderV1 === true;
-  if (!catalogMergeOrderMigrationComplete) migrateMergedCatalogOrder();
   $("#saveState").textContent = "تم تحميل آخر نسخة من الخادم";
+  restoreCatalogDraft(remoteCatalog);
+  if (!catalogMergeOrderMigrationComplete) migrateMergedCatalogOrder();
   loadCustomers();
   loadVisitorPresence();
   loadAvailabilityNotifications();
+}
+
+// تعديلات ما وصلت الخادم (انقطعت الجلسة أو انعادت الصفحة): نرجعها فوق آخر نسخة ونحفظها.
+function restoreCatalogDraft(remoteCatalog) {
+  const draft = readCatalogDraft();
+  const count = catalogChangeCount(draft?.changes);
+  if (!count) { clearCatalogDraft(); return; }
+  const when = new Date(draft.savedAt || Date.now()).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short" });
+  if (!confirm(`عندك تعديلات ما انحفظت في الخادم (آخر تعديل: ${when}).\n\nموافق = ترجع التعديلات وتنحفظ الحين.\nإلغاء = تنمسح التعديلات وتبقى آخر نسخة من الخادم.`)) {
+    try { localStorage.setItem(`${catalogDraftKey()}:discarded`, JSON.stringify(draft)); } catch {}
+    clearCatalogDraft();
+    return;
+  }
+  applyChangesOnRemote(remoteCatalog, draft.changes);
+  markDirty("جارٍ حفظ تعديلاتك المسترجعة…");
+  toast("رجعت تعديلاتك — جارٍ حفظها");
 }
 
 // «الزوار الآن» صارت لوحة مباشرة في live-visitors.js (تقرا من الخادم كل 5 ثواني).
@@ -820,6 +857,7 @@ async function hydrateRenderedImages() {
 }
 
 function markDirty(message = "جارٍ حفظ التعديلات في الخادم…") {
+  catalogDirtySeq += 1;
   $("#saveState").textContent = message;
   setCloudStatus("جارٍ الحفظ…");
   clearTimeout(syncTimer);
@@ -833,12 +871,9 @@ function saveToالخادم() {
   return save;
 }
 
-async function writeCatalog() {
-  if (!currentAdmin || !adminToken) throw new Error("سجّل الدخول بحساب الإدارة أولاً");
-  if (!catalogLoaded) throw new Error("الكتالوج ما تحمّل من الخادم؛ حدّث الصفحة قبل الحفظ");
+function buildCatalogPayload() {
   normalizeData();
-  const payload = {
-    baseVersion: catalogBaseVersion,
+  return {
     categories: categories.map((category, index) => ({ ...category, order: index + 1 })), headings, restaurantEnabled,
     products: downloadableProducts(), deliveryAreas: deliveryAreas.map((area, index) => ({ ...area, name: area.nameAr, order: index + 1 })),
     appearance: catalogAppearancePayload(), advertisement: normalizeAdvertisement(advertisement), productFilters, covers, precautionQuestions, newArrivalsEnabled, ...(qualityStrip ? { qualityStrip } : {}),
@@ -847,31 +882,144 @@ async function writeCatalog() {
     ...(productOptionIdsIsolationMigrationComplete ? { productOptionIdsIsolationV1: true } : {}),
     ...(catalogMergeOrderMigrationComplete ? { catalogMergeOrderV1: true } : {})
   };
-  localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...payload, savedAt: new Date().toISOString() }));
-  if (catalogConflict) throw new Error("بيانات المتجر تغيّرت؛ تعديلاتك محفوظة محليًا. أعد تحميل آخر نسخة قبل الحفظ");
+}
+
+// ── التعديلات اللي ما انحفظت ──
+// نحفظ «الفرق» بين آخر نسخة من الخادم وتعديلاتك (المنتجات/الأقسام/... اللي تغيّرت فقط) في هذا الجهاز
+// قبل كل حفظ. لو انقطع الحفظ أو انعادت الصفحة، الفرق يرجع فوق آخر نسخة من الخادم بدون ما يمسح
+// تعديلات غيرك. ونفس الشي لو أحد حفظ من جهاز ثاني في نفس الوقت (تعارض 409).
+const CATALOG_COLLECTIONS = ["categories", "headings", "products", "deliveryAreas", "productFilters", "covers", "precautionQuestions"];
+const catalogDraftKey = () => `${DRAFT_KEY}${window.TRAINING_MODE ? ":training" : ""}:changes-v2`;
+let catalogBasePayload = null;
+let catalogDirtySeq = 0;
+function diffCatalogPayload(base, next) {
+  const changes = { collections: {}, values: {}, unset: [] };
+  for (const key of CATALOG_COLLECTIONS) {
+    const beforeList = Array.isArray(base?.[key]) ? base[key] : [];
+    const afterList = Array.isArray(next?.[key]) ? next[key] : [];
+    const before = new Map(beforeList.map(item => [String(item.id), item]));
+    const afterIds = new Set(afterList.map(item => String(item.id)));
+    // عنصر جديد ينحفظ كامل؛ عنصر موجود ينحفظ منه بس الحقول اللي تغيّرت (عشان ما نمسح تعديل غيرك على نفس العنصر).
+    const upserts = afterList.flatMap(item => {
+      const old = before.get(String(item.id));
+      if (!old) return [{ id: item.id, item }];
+      const patch = {}; const unset = [];
+      for (const field of new Set([...Object.keys(old), ...Object.keys(item)])) {
+        if (JSON.stringify(old[field]) === JSON.stringify(item[field])) continue;
+        if (item[field] === undefined) unset.push(field); else patch[field] = item[field];
+      }
+      return Object.keys(patch).length || unset.length ? [{ id: item.id, patch, unset }] : [];
+    });
+    const removed = [...before.keys()].filter(id => !afterIds.has(id));
+    const reordered = beforeList.map(item => String(item.id)).filter(id => afterIds.has(id)).join("\n") !== afterList.map(item => String(item.id)).filter(id => before.has(id)).join("\n");
+    if (upserts.length || removed.length || reordered) changes.collections[key] = { upserts, removed, ...(reordered ? { order: afterList.map(item => String(item.id)) } : {}) };
+  }
+  for (const key of new Set([...Object.keys(base || {}), ...Object.keys(next || {})])) {
+    if (CATALOG_COLLECTIONS.includes(key) || JSON.stringify(base?.[key]) === JSON.stringify(next?.[key])) continue;
+    if (next?.[key] === undefined) changes.unset.push(key); else changes.values[key] = next[key];
+  }
+  return changes;
+}
+const catalogChangeCount = changes => Object.values(changes?.collections || {}).reduce((sum, change) => sum + change.upserts.length + change.removed.length + (change.order ? 1 : 0), 0) + Object.keys(changes?.values || {}).length + (changes?.unset?.length || 0);
+function applyCatalogChanges(remote, changes) {
+  const merged = clone(remote);
+  for (const [key, change] of Object.entries(changes?.collections || {})) {
+    const removed = new Set((change.removed || []).map(String));
+    const remoteList = (Array.isArray(merged[key]) ? merged[key] : []).filter(item => !removed.has(String(item.id)));
+    const byId = new Map(remoteList.map(item => [String(item.id), item]));
+    const remoteOrder = remoteList.map(item => String(item.id));
+    (change.upserts || []).forEach(upsert => {
+      const id = String(upsert.id);
+      if (upsert.item) { byId.set(id, upsert.item); return; }
+      const current = byId.get(id);
+      if (!current) return; // انحذف من جهاز ثاني
+      const next = { ...current, ...upsert.patch };
+      (upsert.unset || []).forEach(field => { delete next[field]; });
+      byId.set(id, next);
+    });
+    let order;
+    if (change.order) {
+      const local = new Set(change.order);
+      order = [...change.order, ...remoteOrder.filter(id => !local.has(id))];
+    } else {
+      const known = new Set(remoteOrder);
+      order = [...remoteOrder, ...(change.upserts || []).filter(upsert => upsert.item).map(upsert => String(upsert.id)).filter(id => !known.has(id))];
+    }
+    merged[key] = [...new Set(order)].filter(id => byId.has(id)).map(id => byId.get(id));
+  }
+  Object.assign(merged, clone(changes?.values || {}));
+  (changes?.unset || []).forEach(key => { delete merged[key]; });
+  return merged;
+}
+function readCatalogDraft() {
+  try { const draft = JSON.parse(localStorage.getItem(catalogDraftKey()) || "null"); return draft?.changes ? draft : null; } catch { return null; }
+}
+function writeCatalogDraft(payload = buildCatalogPayload()) {
+  if (!catalogBasePayload) return;
+  const changes = diffCatalogPayload(catalogBasePayload, payload);
+  try {
+    if (catalogChangeCount(changes)) localStorage.setItem(catalogDraftKey(), JSON.stringify({ changes, baseVersion: catalogBaseVersion, savedAt: new Date().toISOString() }));
+    else localStorage.removeItem(catalogDraftKey());
+  } catch {}
+}
+function clearCatalogDraft() { try { localStorage.removeItem(catalogDraftKey()); } catch {} }
+function applyCatalogFlags(catalog) {
+  toastPreparationMigrationComplete = catalog.toastPreparationMigrationV1 === true;
+  breadSizeOptionsMigrationComplete = catalog.breadSizeOptionsMigrationV1 === true;
+  productOptionIdsIsolationMigrationComplete = catalog.productOptionIdsIsolationV1 === true;
+  catalogMergeOrderMigrationComplete = catalog.catalogMergeOrderV1 === true;
+}
+// يحط تعديلات (changes) فوق نسخة الخادم (remote) ويعرضها في الصفحة، والأساس يصير نسخة الخادم.
+function applyChangesOnRemote(remote, changes) {
+  applyRemoteCatalog(remote);
+  applyCatalogFlags(remote);
+  catalogBasePayload = buildCatalogPayload();
+  const merged = applyCatalogChanges(catalogBasePayload, changes);
+  applyRemoteCatalog({ ...merged, version: remote.version });
+  applyCatalogFlags(merged);
+}
+async function fetchRemoteCatalog() {
+  const response = await adminRequest("/admin/catalog");
+  const remote = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(remote?.error || "تعذر تحميل الكتالوج");
+  if (!isValidRemoteCatalog(remote)) throw new Error("ما وصل الكتالوج كامل من الخادم؛ حدّث الصفحة");
+  return remote;
+}
+
+async function writeCatalog() {
+  if (!currentAdmin || !adminToken) throw new Error("سجّل الدخول بحساب الإدارة أولاً");
+  if (!catalogLoaded) throw new Error("الكتالوج ما تحمّل من الخادم؛ حدّث الصفحة قبل الحفظ");
+  const seq = catalogDirtySeq;
+  let payload = buildCatalogPayload();
+  writeCatalogDraft(payload);
   $("#saveState").textContent = "جارٍ الحفظ في الخادم…";
-  const response = await adminRequest("/admin/catalog", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  const result = await response.json().catch(() => ({}));
-  if (response.status === 409) catalogConflict = true;
+  const put = () => adminRequest("/admin/catalog", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ baseVersion: catalogBaseVersion, ...payload }) });
+  let response = await put();
+  let result = await response.json().catch(() => ({}));
+  if (response.status === 409 && /تغيّرت/.test(result.error || "")) {
+    // أحد حفظ من جهاز ثاني: نجيب آخر نسخة ونحط تعديلاتك فوقها (اللي غيّرته انت بس) ونحفظ مرة ثانية.
+    $("#saveState").textContent = "المتجر تغيّر من جهاز ثاني — جارٍ دمج تعديلاتك مع آخر نسخة…";
+    const changes = diffCatalogPayload(catalogBasePayload, payload);
+    applyChangesOnRemote(await fetchRemoteCatalog(), changes);
+    payload = buildCatalogPayload();
+    writeCatalogDraft(payload);
+    response = await put();
+    result = await response.json().catch(() => ({}));
+  }
   if (!response.ok || !result.ok) { setCloudStatus("فشل الحفظ", "error"); throw new Error(result.error || "تعذر الحفظ"); }
   catalogBaseVersion = result.version ?? catalogBaseVersion;
+  catalogBasePayload = clone(payload);
+  if (seq === catalogDirtySeq) clearCatalogDraft(); else writeCatalogDraft();
   siteCategories = clone(categories); siteProducts = clone(products);
   $("#saveState").textContent = "تم الحفظ في الخادم"; setCloudStatus("متصل ومحفوظ", "connected");
 }
-// الحفظ ما يفشل بصمت: نعرض السبب، ولو الجلسة انتهت نطلب الدخول ونحفظ نفس التعديلات بعده.
-let saveAfterLogin = false;
+// الحفظ ما يفشل بصمت: نعرض السبب. التعديلات تبقى في الصفحة وفي هذا الجهاز، وترجع لو انعادت الصفحة.
 function reportSaveFailure(error) {
   const message = error?.message || "تعذر الحفظ";
   setCloudStatus("فشل الحفظ", "error");
-  $("#saveState").textContent = `لم يتم الحفظ: ${message}`;
+  $("#saveState").textContent = `لم يتم الحفظ: ${message} — تعديلاتك محفوظة في هذا الجهاز`;
   toast(`لم يتم الحفظ: ${message}`);
-  if (/انتهت جلسة|سجّل الدخول/.test(message)) {
-    saveAfterLogin = true;
-    adminToken = ""; sessionStorage.removeItem("figsAdminSession");
-    $("#adminAuthMessage").textContent = "انتهت الجلسة. سجّل الدخول وتنحفظ تعديلاتك على طول.";
-    $("#adminAuthGate").classList.remove("hidden");
-    $("#adminCodeInput")?.focus();
-  }
+  if (/انتهت جلسة|سجّل الدخول/.test(message) && adminSignedIn) requireAdminRelogin().then(() => saveToالخادم()).then(() => toast("تم حفظ تعديلاتك")).catch(reportSaveFailure);
 }
 function saveDraft() {
   saveToالخادم().then(() => toast("تم الحفظ في الخادم")).catch(reportSaveFailure);
@@ -950,6 +1098,8 @@ function showLiveVisitorsView() {
 async function resetDraft() {
   if (!confirm("هل تريد إلغاء التعديلات المحلية وإعادة تحميل آخر نسخة من الخادم؟")) return;
   localStorage.removeItem(DRAFT_KEY);
+  clearTimeout(syncTimer);
+  clearCatalogDraft();
   clearAssets().catch(() => undefined);
   assetUrls.forEach((url) => URL.revokeObjectURL(url));
   assetUrls.clear();
@@ -958,6 +1108,8 @@ async function resetDraft() {
   if (!response.ok) return toast(catalog?.error || "تعذر تحميل بيانات الخادم");
   if (!isValidRemoteCatalog(catalog)) return toast("ما وصل الكتالوج كامل من الخادم؛ حدّث الصفحة");
   applyRemoteCatalog(catalog);
+  applyCatalogFlags(catalog);
+  catalogBasePayload = buildCatalogPayload();
   catalogLoaded = true;
   openCategories.clear();
   $("#saveState").textContent = "تم تحميل آخر نسخة من الخادم";
@@ -2256,6 +2408,12 @@ async function exportData() {
 }
 
 // الرمز ينكتب في خانة داخل الصفحة (بدل نافذة المتصفح) عشان يشتغل في كل المتصفحات.
+async function loginAdminWithCode(code) {
+  const response = await fetch(`${API_BASE}/auth/employee`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ code }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.sessionToken) throw new Error(result.error || "تعذر تسجيل الدخول");
+  return result;
+}
 async function signInAdmin(event) {
   event?.preventDefault();
   const button = $("#adminGoogleLogin");
@@ -2263,28 +2421,146 @@ async function signInAdmin(event) {
   if (!code) { $("#adminAuthMessage").textContent = "اكتب رمز الإدارة"; $("#adminCodeInput")?.focus(); return; }
   button.disabled = true; $("#adminAuthMessage").textContent = "جارٍ تسجيل الدخول…";
   try {
-    const response = await fetch(`${API_BASE}/auth/employee`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ code }) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.sessionToken) throw new Error(result.error || "تعذر تسجيل الدخول");
-    adminToken = result.sessionToken; sessionStorage.setItem("figsAdminSession", adminToken);
+    const result = await loginAdminWithCode(code);
     // رمز المتدرب يفتح نسخة التدريب دائماً، حتى لو دخل من رابط الإدارة العادي.
-    if (result.employee?.role === "trainee" && !window.TRAINING_MODE) { location.replace(`${location.pathname}?training`); return; }
+    if (result.employee?.role === "trainee" && !window.TRAINING_MODE) { storeAdminToken(result.sessionToken, true); location.replace(`${location.pathname}?training`); return; }
+    storeAdminToken(result.sessionToken);
     $("#adminCodeInput").value = "";
     currentAdmin = result.employee || { role: "manager" };
+    await loadData();
     $("#adminAuthGate").classList.add("hidden"); $("#adminSignOut").classList.remove("hidden");
-    if (saveAfterLogin) {
-      // Keep the edits made before the session ran out and save them now.
-      saveAfterLogin = false;
-      await saveToالخادم(); toast("تم حفظ تعديلاتك");
-    } else await loadData();
+    $("#adminAuthMessage").textContent = "";
+    adminSignedIn = true;
+    refreshAdminSession();
     setCloudStatus("متصل ومحفوظ", "connected");
   } catch (error) { $("#adminAuthMessage").textContent = error.message || "تعذر تسجيل الدخول"; }
   finally { button.disabled = false; }
 }
+
+// ── انتهاء الجلسة وتجديدها ──
+// الجلسة تتجدد كل ساعة دام الصفحة مفتوحة وفيها استخدام (تصير صالحة ٧ أيام من آخر تجديد).
+// لو انتهت لأي سبب، تنفتح نافذة الدخول فوق كل شي فوراً وما تقدر تعدل لين تدخل الرمز؛
+// الصفحة وتعديلاتك (وحتى النافذة المفتوحة مثل تعديل منتج) تبقى مثل ما هي، وأي حفظ معلّق يكمل بعد الدخول.
+const ADMIN_REFRESH_AFTER_MS = 60 * 60 * 1000;
+let adminLastActivity = Date.now();
+let adminRefreshing = null;
+let adminRelogin = null;
+["pointerdown", "keydown", "input", "wheel", "touchstart"].forEach(type => document.addEventListener(type, () => { adminLastActivity = Date.now(); }, { capture: true, passive: true }));
+async function refreshAdminSession() {
+  if (adminRefreshing || !adminToken || adminTokenExpired()) return adminRefreshing;
+  const token = adminToken;
+  adminRefreshing = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/employee/refresh`, { method: "POST", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.sessionToken && adminToken === token) storeAdminToken(result.sessionToken);
+      else if (response.status === 401 && adminSignedIn && adminToken === token) requireAdminRelogin();
+    } catch {} // النت مقطوع: نحاول مرة ثانية بعدين
+    finally { adminRefreshing = null; }
+  })();
+  return adminRefreshing;
+}
+function checkAdminSession() {
+  if (!adminSignedIn) return;
+  if (adminTokenExpired()) { requireAdminRelogin(); return; }
+  const issuedAt = Number(adminTokenClaims().iat) * 1000 || 0;
+  if (Date.now() - issuedAt > ADMIN_REFRESH_AFTER_MS && Date.now() - adminLastActivity < ADMIN_REFRESH_AFTER_MS) refreshAdminSession();
+}
+setInterval(checkAdminSession, 20 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAdminSession(); });
+window.addEventListener("focus", checkAdminSession);
+// تبويب ثاني جدّد الجلسة أو دخل من جديد: نستخدم نفس الجلسة هني بعد.
+window.addEventListener("storage", event => {
+  if (event.key !== adminSessionKey() || !event.newValue || event.newValue === adminToken) return;
+  adminToken = event.newValue;
+  if (adminRelogin && !adminTokenExpired()) finishAdminRelogin();
+});
+
+function sessionDialogElement() {
+  let dialog = $("#adminSessionDialog");
+  if (dialog) return dialog;
+  dialog = document.createElement("dialog");
+  dialog.id = "adminSessionDialog";
+  dialog.className = "admin-session-dialog";
+  dialog.innerHTML = `<div class="admin-auth-card">
+      <div class="brand-mark">ز</div>
+      <span class="eyebrow">انتهت الجلسة</span>
+      <h2>سجّل الدخول من جديد</h2>
+      <p>تعديلاتك ما ضاعت — باقية في الصفحة ومحفوظة في هذا الجهاز. أدخل الرمز وتكمل من نفس المكان وتنحفظ على طول.</p>
+      <form class="admin-code-form" id="adminSessionForm" autocomplete="off">
+        <label for="adminSessionCode">${window.TRAINING_MODE ? "رمز المتدرب" : "رمز الإدارة"}</label>
+        <input id="adminSessionCode" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="اكتب الرمز">
+        <button class="primary" type="submit">دخول ومتابعة</button>
+      </form>
+      <small id="adminSessionMessage" role="alert"></small>
+    </div>`;
+  document.body.append(dialog);
+  dialog.addEventListener("cancel", event => event.preventDefault()); // Esc ما يسكّرها
+  dialog.querySelector("form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = dialog.querySelector("button");
+    const message = dialog.querySelector("#adminSessionMessage");
+    const code = clean(dialog.querySelector("#adminSessionCode").value);
+    if (!code) return;
+    button.disabled = true; message.textContent = "جارٍ تسجيل الدخول…";
+    try {
+      const result = await loginAdminWithCode(code);
+      if (result.employee?.role === "trainee" && !window.TRAINING_MODE) throw new Error("هذا رمز المتدرب — أدخل رمز الإدارة");
+      storeAdminToken(result.sessionToken);
+      currentAdmin = result.employee || currentAdmin;
+      dialog.querySelector("#adminSessionCode").value = "";
+      message.textContent = "";
+      finishAdminRelogin();
+      refreshAdminSession();
+    } catch (error) { message.textContent = error.message || "تعذر تسجيل الدخول"; }
+    finally { button.disabled = false; }
+  });
+  return dialog;
+}
+// ترجع وعد يتحقق لما المدير يدخل من جديد. كل الطلبات اللي تنتظر تكمل بعده.
+function requireAdminRelogin() {
+  if (adminRelogin) return adminRelogin.promise;
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  adminRelogin = { promise, resolve };
+  setCloudStatus("انتهت الجلسة — سجّل الدخول", "error");
+  const dialog = sessionDialogElement();
+  if (dialog.open) dialog.close();
+  dialog.showModal(); // فوق أي نافذة مفتوحة (تعديل منتج، غلاف...)
+  dialog.querySelector("#adminSessionCode").focus();
+  return promise;
+}
+function finishAdminRelogin() {
+  const pending = adminRelogin;
+  adminRelogin = null;
+  const dialog = $("#adminSessionDialog");
+  if (dialog?.open) dialog.close();
+  setCloudStatus("متصل ومحفوظ", "connected");
+  pending?.resolve();
+}
+
 async function initializeAdmin() {
   $("#adminCodeForm").addEventListener("submit", signInAdmin);
-  $("#adminSignOut").addEventListener("click", () => { adminToken = ""; currentAdmin = null; sessionStorage.removeItem("figsAdminSession"); $("#adminAuthGate").classList.remove("hidden"); $("#adminSignOut").classList.add("hidden"); setCloudStatus("يلزم تسجيل الدخول"); });
-  if (adminToken) { currentAdmin = { role: "manager" }; try { await loadData(); $("#adminAuthGate").classList.add("hidden"); $("#adminSignOut").classList.remove("hidden"); setCloudStatus("متصل ومحفوظ", "connected"); } catch { adminToken = ""; sessionStorage.removeItem("figsAdminSession"); } }
+  $("#adminSignOut").addEventListener("click", () => {
+    adminSignedIn = false; storeAdminToken(""); currentAdmin = null;
+    $("#adminAuthGate").classList.remove("hidden"); $("#adminSignOut").classList.add("hidden"); setCloudStatus("يلزم تسجيل الدخول");
+  });
+  // تعديلات معلّقة ما لحقت تنحفظ قبل إغلاق الصفحة تنكتب في الجهاز.
+  window.addEventListener("pagehide", () => { if (catalogLoaded) writeCatalogDraft(); });
+  if (adminToken && adminTokenExpired()) storeAdminToken("");
+  if (adminToken) {
+    currentAdmin = { role: "manager" };
+    try {
+      await loadData();
+      $("#adminAuthGate").classList.add("hidden"); $("#adminSignOut").classList.remove("hidden");
+      adminSignedIn = true;
+      refreshAdminSession();
+      setCloudStatus("متصل ومحفوظ", "connected");
+    } catch (error) {
+      storeAdminToken("");
+      $("#adminAuthMessage").textContent = /انتهت جلسة/.test(error?.message || "") ? "انتهت الجلسة — أدخل الرمز من جديد" : (error?.message || "");
+    }
+  }
 }
 
 $("#addCategory").addEventListener("click", () => openCategoryDialog());

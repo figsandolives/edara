@@ -3,7 +3,7 @@ const $ = selector => document.querySelector(selector);
 // (same browser tab session), so opening them from the panel needs no new login.
 const API_BASE = "https://162-35-27-249.sslip.io/platform-api";
 const REPORTS_REFRESH_MS = 60000;
-let adminToken = sessionStorage.getItem("figsAdminSession") || "";
+let adminToken = (() => { try { return localStorage.getItem("figsAdminSession") || sessionStorage.getItem("figsAdminSession") || ""; } catch { return ""; } })();
 let reportsTimer = null;
 const KUWAIT_TZ = "Asia/Kuwait";
 let events = [], orders = [], catalogById = new Map(), activeDetail = "", detailRows = [];
@@ -236,7 +236,7 @@ async function loadReports() {
 
 function showReportsGate(message = "") {
   clearInterval(reportsTimer); reportsTimer = null;
-  adminToken = ""; sessionStorage.removeItem("figsAdminSession");
+  adminToken = ""; try { localStorage.removeItem("figsAdminSession"); sessionStorage.removeItem("figsAdminSession"); } catch {}
   $("#adminAuthGate").classList.remove("hidden");
   $("#adminAuthMessage").textContent = message;
 }
@@ -258,7 +258,7 @@ $("#adminCodeForm").onsubmit = async event => {
     const response = await fetch(`${API_BASE}/auth/employee`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ code }) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.sessionToken) throw new Error(result.error || "تعذر تسجيل الدخول");
-    adminToken = result.sessionToken; sessionStorage.setItem("figsAdminSession", adminToken);
+    adminToken = result.sessionToken; try { localStorage.setItem("figsAdminSession", adminToken); } catch {}
     $("#adminCode").value = "";
     startReports();
   } catch (error) { $("#adminAuthMessage").textContent = error.message || "تعذر تسجيل الدخول"; }

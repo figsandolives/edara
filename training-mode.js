@@ -15,7 +15,7 @@
     const url = typeof input === "string" ? input : input?.url || String(input);
     if (!url.startsWith(API_ROOT)) return nativeFetch(input, init);
     const path = url.slice(API_ROOT.length).split("?")[0];
-    if (path === "/auth/employee") return nativeFetch(input, init);
+    if (path === "/auth/employee" || path === "/auth/employee/refresh") return nativeFetch(input, init);
     if (ROUTES[path]) return nativeFetch(API_ROOT + ROUTES[path], init);
     // أي شي ثاني: لا بيانات حقيقية ولا أي أثر على الخادم.
     const method = String(init.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
