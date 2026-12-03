@@ -73,7 +73,7 @@ function mountOfferAdminPage(kind) {
       ${error ? `<p class="co-error" role="alert">${esc(error)} <button type="button" data-co="reload">إعادة المحاولة</button></p>` : ""}
       ${!data && !error ? `<p class="co-empty">جاري التحميل…</p>` : ""}
       ${data ? `<section class="co-summary">
-        <div class="co-summary-top">${state}<span class="co-muted">الخصم الحالي: <b>${settings.discountType === "fixed" ? money(settings.amount) : `${settings.amount}%`}</b> · يظهر للعميل <b>${hoursText(settings.shownMs || settings.validityMs)}</b> · شغال فعلياً <b>${hoursText(settings.validityMs)}</b></span></div>
+        <div class="co-summary-top">${state}<span class="co-muted">الخصم الحالي: <b>${settings.discountType === "delivery" ? "توصيل مجاني" : settings.discountType === "fixed" ? money(settings.amount) : `${settings.amount}%`}</b> · يظهر للعميل <b>${hoursText(settings.shownMs || settings.validityMs)}</b> · شغال فعلياً <b>${hoursText(settings.validityMs)}</b></span></div>
         ${product && data.viewStats ? `<p class="co-muted">عملاء مسجّلون تصفحوا منتجات آخر ٢٤ ساعة: <b>${data.viewStats.viewers24h}</b> · رسائل اليوم: <b>${data.sentToday || 0}</b>${settings.dailyLimit ? ` من ${settings.dailyLimit}` : ""}</p>` : ""}
         <div class="co-stats">
           <span><b>${stats.sent || 0}</b>رسالة أُرسلت</span>
@@ -98,8 +98,8 @@ function mountOfferAdminPage(kind) {
     if (editing === row.token) return `<article class="co-card is-editing" data-token="${esc(row.token)}">
       <div class="co-card-head"><div><b>${esc(row.customerName)}</b><span dir="ltr">${esc(row.phone)}</span></div></div>
       <form class="co-edit" data-co-form="${esc(row.token)}">
-        <label>نوع الخصم<select name="type"><option value="percent" ${row.type === "percent" ? "selected" : ""}>نسبة %</option><option value="fixed" ${row.type === "fixed" ? "selected" : ""}>مبلغ (د.ك)</option></select></label>
-        <label>القيمة<input name="amount" type="number" min="0.001" step="0.001" value="${row.amount}" required></label>
+        <label>نوع الخصم<select name="type"><option value="percent" ${row.type === "percent" ? "selected" : ""}>نسبة %</option><option value="fixed" ${row.type === "fixed" ? "selected" : ""}>مبلغ (د.ك)</option><option value="delivery" ${row.type === "delivery" ? "selected" : ""}>توصيل مجاني</option></select></label>
+        <label>القيمة <small>(لا تُستخدم مع التوصيل المجاني)</small><input name="amount" type="number" min="0" step="0.001" value="${row.amount}"></label>
         <label class="wide">ينتهي الخصم في (بتوقيت الكويت) <small>الوقت اللي يشوفه العميل؛ الخصم يبقى شغال بعده بنفس الفارق</small><input name="expiresAt" type="datetime-local" value="${localDate(row.shownExpiresAt || row.expiresAt)}" required></label>
         <p class="co-error wide" data-co-error></p>
         <div class="co-card-actions wide"><button type="submit" class="primary">حفظ</button><button type="button" data-co="cancel-edit">إلغاء</button></div>
@@ -162,8 +162,8 @@ function mountOfferAdminPage(kind) {
         </section>
         <section class="co-block"><h4>الخصم</h4>
           <div class="co-grid">
-            <label>نوع الخصم<select name="discountType"><option value="percent" ${s.discountType !== "fixed" ? "selected" : ""}>نسبة %</option><option value="fixed" ${s.discountType === "fixed" ? "selected" : ""}>مبلغ ثابت (د.ك)</option></select></label>
-            <label>قيمة الخصم<input name="amount" type="number" min="0.001" step="0.001" value="${s.amount ?? 10}" required></label>
+            <label>نوع الخصم<select name="discountType"><option value="percent" ${!["fixed", "delivery"].includes(s.discountType) ? "selected" : ""}>نسبة %</option><option value="fixed" ${s.discountType === "fixed" ? "selected" : ""}>مبلغ ثابت (د.ك)</option><option value="delivery" ${s.discountType === "delivery" ? "selected" : ""}>توصيل مجاني</option></select></label>
+            <label>قيمة الخصم <small>(لا تُستخدم مع التوصيل المجاني)</small><input name="amount" type="number" min="0" step="0.001" value="${s.amount ?? 10}"></label>
             <label>المدة اللي يشوفها العميل (ساعات) <small>بالرسالة والعداد</small><input name="shownHours" type="number" min="0.25" max="168" step="0.25" value="${+((s.shownMs || s.validityMs || 3 * HOUR) / HOUR).toFixed(2)}" required></label>
             <label>مدة الخصم الفعلية (ساعات) <small>الخصم يبقى شغال لين هالمدة</small><input name="validityHours" type="number" min="0.25" max="168" step="0.25" value="${+((s.validityMs || 12 * HOUR) / HOUR).toFixed(2)}" required></label>
             ${product ? `<label>أقصى عدد رسائل باليوم <small>0 = بدون حد (أرقام التجربة غير محسوبة)</small><input name="dailyLimit" type="number" min="0" max="1000" step="1" value="${s.dailyLimit ?? 40}"></label>` : `
