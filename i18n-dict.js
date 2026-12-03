@@ -1,5 +1,6 @@
 // قاموس ترجمة واجهة الإدارة إلى الإنجليزية (النص العربي كما يظهر ← الإنجليزي)
 window.ADMIN_I18N_EN = {
+  "🥖 توصيل المخبز د.ك": "🥖 Bakery delivery (KWD)", "🍽️ توصيل المطعم د.ك": "🍽️ Restaurant delivery (KWD)", "🥖 سعر توصيل المخبز د.ك": "🥖 Bakery delivery fee (KWD)", "🍽️ سعر توصيل المطعم د.ك": "🍽️ Restaurant delivery fee (KWD)", "فارغ = نفس سعر المخبز": "Empty = same as bakery", "تم تعديل سعر توصيل المطعم — جارٍ الحفظ": "Restaurant delivery fee changed — saving",
   "كوبونات الخصم": "Discount coupons",
   "إظهار الشريط المتحرك للزبائن": "Show the moving strip to customers",
   "الشريط مخفي عن الزبائن. فعّل المفتاح لإظهاره بنفس المحتوى.": "The strip is hidden from customers. Turn it on to restore the same content.",

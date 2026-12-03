@@ -121,6 +121,8 @@ function normalizeDeliveryAreas(value) {
       nameEn,
       name: nameAr,
       price: Math.max(0, Number(area.price) || 0),
+      // سعر التوصيل لفواتير المطعم؛ فارغ = نفس سعر المخبز.
+      ...(area.restaurantPrice !== "" && area.restaurantPrice != null && Number.isFinite(Number(area.restaurantPrice)) && Number(area.restaurantPrice) >= 0 ? { restaurantPrice: Number(area.restaurantPrice) } : {}),
       order: Number(area.order) || index + 1
     };
   }).filter(area => area.nameAr).sort((a, b) => a.order - b.order)
@@ -1034,7 +1036,10 @@ function renderDeliveryAreas() {
   list.innerHTML = filtered.length ? filtered.map(area => `
     <article class="delivery-area-card" data-delivery-area-id="${escapeHtml(area.id)}">
       <div class="delivery-area-names"><strong>${escapeHtml(area.nameAr)}</strong><small dir="ltr">${escapeHtml(area.nameEn)}</small></div>
-      <label class="delivery-area-price">سعر التوصيل د.ك<input type="number" min="0" step="0.001" value="${Number(area.price).toFixed(3)}" data-delivery-area-price="${escapeHtml(area.id)}"></label>
+      <div class="delivery-area-prices">
+        <label class="delivery-area-price">🥖 توصيل المخبز د.ك<input type="number" min="0" step="0.001" value="${Number(area.price).toFixed(3)}" data-delivery-area-price="${escapeHtml(area.id)}"></label>
+        <label class="delivery-area-price restaurant">🍽️ توصيل المطعم د.ك<input type="number" min="0" step="0.001" value="${area.restaurantPrice != null ? Number(area.restaurantPrice).toFixed(3) : ""}" placeholder="${Number(area.price).toFixed(3)}" data-delivery-area-restaurant-price="${escapeHtml(area.id)}"></label>
+      </div>
       <div class="delivery-area-actions"><button class="secondary" data-edit-delivery-area="${escapeHtml(area.id)}">تعديل الاسم</button><button class="delete" data-delete-delivery-area="${escapeHtml(area.id)}">حذف</button></div>
     </article>`).join("") : `<div class="empty">لا توجد مناطق مطابقة للبحث</div>`;
 }
@@ -1045,6 +1050,7 @@ function openDeliveryAreaDialog(area = null) {
   $("#deliveryAreaNameAr").value = area?.nameAr || "";
   $("#deliveryAreaNameEn").value = area?.nameEn || "";
   $("#deliveryAreaPrice").value = area?.price ?? "";
+  $("#deliveryAreaRestaurantPrice").value = area?.restaurantPrice ?? "";
   $("#deliveryAreaDialog").showModal();
 }
 
@@ -1055,7 +1061,10 @@ function saveDeliveryArea(event) {
   const nameEn = clean($("#deliveryAreaNameEn").value);
   const price = Number($("#deliveryAreaPrice").value);
   if (!nameAr || !nameEn || !Number.isFinite(price) || price < 0) return;
-  const next = { id: id || `area-${Date.now().toString(36)}`, nameAr, nameEn, name: nameAr, price, order: id ? deliveryAreas.find(area => area.id === id)?.order : deliveryAreas.length + 1 };
+  const restaurantRaw = clean($("#deliveryAreaRestaurantPrice").value);
+  const restaurantPrice = restaurantRaw === "" ? null : Number(restaurantRaw);
+  if (restaurantPrice != null && (!Number.isFinite(restaurantPrice) || restaurantPrice < 0)) return;
+  const next = { id: id || `area-${Date.now().toString(36)}`, nameAr, nameEn, name: nameAr, price, ...(restaurantPrice != null ? { restaurantPrice } : {}), order: id ? deliveryAreas.find(area => area.id === id)?.order : deliveryAreas.length + 1 };
   const index = deliveryAreas.findIndex(area => area.id === id);
   if (index >= 0) deliveryAreas[index] = next; else deliveryAreas.push(next);
   deliveryAreas = normalizeDeliveryAreas(deliveryAreas);
@@ -2791,6 +2800,19 @@ $("#deliveryAreaList").addEventListener("click", event => {
   markDirty("تم حذف منطقة التوصيل — جارٍ الحفظ");
 });
 $("#deliveryAreaList").addEventListener("change", event => {
+  const restaurantInput = event.target.closest("[data-delivery-area-restaurant-price]");
+  if (restaurantInput) {
+    const area = deliveryAreas.find(item => item.id === restaurantInput.dataset.deliveryAreaRestaurantPrice);
+    if (!area) return;
+    const raw = clean(restaurantInput.value);
+    if (raw === "") delete area.restaurantPrice;
+    else {
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) return renderDeliveryAreas();
+      area.restaurantPrice = value;
+    }
+    return markDirty("تم تعديل سعر توصيل المطعم — جارٍ الحفظ");
+  }
   const input = event.target.closest("[data-delivery-area-price]");
   if (!input) return;
   const area = deliveryAreas.find(item => item.id === input.dataset.deliveryAreaPrice);
