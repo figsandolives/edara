@@ -150,14 +150,24 @@
       `    uses (paid orders), customers (different customers), pending_uses (payment still open), remaining_uses, total_discount_kwd, redemptions[{order_id, used_at, discount_kwd, order_total_kwd${has("coupons.contact:read") ? ", customer_name, customer_phone" : ""}${has("customers.key:read") ? ", customer_key" : ""}}].`,
       "  order_id matches /orders.");
     if (has("cart_offers:read")) lines.push("", "GET /cart-offers?from=<ISO8601>&to=<ISO8601>   (by sent time; last 7 days when omitted; at most 31 days per call)",
-      "  The WhatsApp discount messages sent automatically for abandoned carts, followed up to the payment:",
+      "  The automatic WhatsApp offer messages, followed up to the payment. Three kinds (offer_kind): abandoned_cart (left a cart), site_browse (browsed with an empty cart; free delivery), product_view (viewed one product; percent discount).",
       `  offer_id, link_url (the link in the message), sent_at, delivered${has("cart_offers.contact:read") ? ", customer_name, customer_phone" : ""}${has("customers.key:read") ? ", customer_key" : ""},`,
-      "  reason{type \"abandoned_cart\", cart_last_changed_at, idle_minutes (cart untouched before the message), items[{product_id, name, qty, line_total_kwd}], cart_total_kwd},",
-      "  discount{type, amount, label, max_discount_kwd, excluded_product_ids[], expires_at},",
+      "  offer_kind, is_test (the owner's own test number: leave it out of your numbers),",
+      "  reason (by type): abandoned_cart{cart_last_changed_at, idle_minutes (cart untouched before the message), items[{product_id, name, qty, line_total_kwd}], cart_total_kwd}",
+      "    site_browse{viewed_at (last view), idle_minutes, viewed_products[{product_id, name, viewed_at}] (that visit), items [], cart_total_kwd \"0.000\"}",
+      "    product_view{viewed_at, product_id, product_name, price_before_kwd, price_after_kwd, option_priced (price depends on options: no prices), items[], cart_total_kwd},",
+      "  discount{type (percent | delivery), amount, label, free_delivery, fulfillment (delivery = delivery orders only), max_discount_kwd, excluded_product_ids[], expires_at},",
       "  status (active | expired | stopped | paid | not_delivered | sending), stage (sent -> link_opened -> cart_restored -> reached_payment -> paid, or not_delivered),",
       "  link_opened_at (first open), link_last_opened_at, link_opens (re-opens counted once per 10 minutes), cart_restored_at (signed in and the cart came back),",
-      "  checkout_attempts, first_checkout_at, last_checkout_at, last_payment_status (pending | failed | paid), paid_at, order_id (matches /orders), subtotal_kwd, discount_kwd, total_kwd, payment_method, stopped_at.",
-      "  Link opens are tracked from 2026-11-24; older messages show only cart_restored_at.");
+      "  checkout_attempts, first_checkout_at, last_checkout_at, last_payment_status (pending | failed | paid), paid_at, order_id (matches /orders), subtotal_kwd, discount_kwd, total_kwd, delivery_fee_kwd, payment_method, stopped_at.",
+      "  Free delivery: discount_kwd is the delivery fee that was waived (total_kwd = subtotal_kwd).",
+      "  Link opens are tracked from 2026-11-24; older messages show only cart_restored_at.",
+      "", "GET /cart-offers/settings",
+      "  How the two messages are set up now: abandoned_cart and site_browse, each with enabled, audience, discount{type, amount, label, free_delivery, fulfillment},",
+      "  send_after_hours, sending_hours, countdown_shown_hours (shown to the customer), valid_hours (real), repeat_after_hours, message_text (the exact WhatsApp text), skipped_when[].",
+      "  abandoned_cart also: min_cart_kwd, comparison_group_percent (carts left without a message on purpose; see /cart-offers/holdout-report). site_browse also: max_per_day.",
+      "", "GET /cart-offers/holdout-report?from=<ISO8601>",
+      "  Did the abandoned-cart message bring sales: carts that got it vs the comparison group that did not, counting orders within 24h of the message time.");
     if (has("catalog:read")) lines.push("", "GET /catalog", "  active_coupons[]: codes of coupons that work now.", "  products[]: product_id, name, name_en, catalog, category_id, category, category_en, price_kwd (current price), on_sale, original_price_kwd (price before discount, or null), coupons_blocked[] (coupons refused when this product is in the cart), available.", "  Coupons never discount a product with on_sale = true.");
     if (has("catalog.availability:write")) lines.push("", "POST /products/<product_id>/availability   body: {\"available\": true|false}", "  Marks a product available or sold out. Nothing else can be changed.");
     lines.push("", "Tracked links: add ?ref=<link id>&cid=<click id> to any figsolives.online page. ref: a-z 0-9 . _ - (max 80). cid: letters, digits, _ - (max 40). The site remembers them for 30 days.",
