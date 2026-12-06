@@ -376,7 +376,21 @@ $("#coverInnerImageList").addEventListener("drop", event => {
   syncCoverInnerImages();
 });
 
-$("#addCover").addEventListener("click", () => openCoverDialog());
+// زر + يسأل أول: غلاف جديد منفصل (أقسام) ولا غلاف مفلتر (منتجات مختارة مثل «نظام الطيبات»).
+$("#addCover").addEventListener("click", () => $("#coverTypeDialog").showModal());
+$("#coverTypeDialog").addEventListener("click", event => {
+  const card = event.target.closest("[data-cover-type]");
+  if (!card) return;
+  $("#coverTypeDialog").close();
+  openCoverDialog();
+  if (card.dataset.coverType !== "filtered") return;
+  coverDraft.filtered = true;
+  coverDraft.size = "full";
+  $$("input[name='coverSize']").forEach(input => { input.checked = input.value === "full"; });
+  $("input[name='coverImageMode'][value='animated']").checked = true;
+  syncCoverFilteredField();
+  renderCoverDialogPreview();
+});
 $("#coverEditFromPage").addEventListener("click", () => openCoverDialog(activeAdminCoverId));
 ["coverNameAr", "coverDescriptionAr"].forEach(id => $(`#${id}`).addEventListener("input", renderCoverDialogPreview));
 $("#coverNameScale").addEventListener("input", event => {

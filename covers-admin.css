@@ -210,3 +210,13 @@ dialog.store-picker-dialog{width:min(1280px,96vw);max-height:94vh;height:94vh}
 .cover-inner-card-thumbs b{position:absolute;top:3px;inset-inline-start:3px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;font-size:10px}
 .cover-inner-card-thumbs .more{font-weight:900;color:var(--muted)}
 @media (max-width:900px){.cover-inner-card{grid-template-columns:1fr}}
+
+/* ---------- اختيار نوع الغلاف الجديد ---------- */
+dialog.cover-type-dialog{width:min(560px,94vw)}
+.cover-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0}
+.cover-type-card{display:grid;gap:6px;justify-items:start;text-align:start;padding:18px;border:1.5px solid var(--line);border-radius:18px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.cover-type-card:hover,.cover-type-card:focus-visible{border-color:var(--green);background:#f4f8f5}
+.cover-type-card b{font-size:15px;font-weight:900}
+.cover-type-card small{color:var(--muted);font-size:12px;line-height:1.7;font-weight:600}
+.cover-type-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#e7f0ea;color:var(--green);font-size:20px}
+@media(max-width:560px){.cover-type-grid{grid-template-columns:1fr}}
