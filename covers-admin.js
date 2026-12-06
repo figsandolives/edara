@@ -16,6 +16,9 @@ let draggedCoverId = "";
 
 function normalizeAdminCovers(list) {
   return (Array.isArray(list) ? list : []).map((cover, index) => ({
+    // نحتفظ بكل حقول الغلاف (فيديو الغلاف، أرقام التجربة، طريقة العرض…) حتى لو انحمّلت البيانات
+    // قبل ملفات الإضافات (cover-offers-admin.js)، عشان الحفظ ما يمسحها.
+    ...(cover && typeof cover === "object" ? cover : {}),
     id: clean(cover?.id) || `cover-${Date.now().toString(36)}-${index}`,
     nameAr: clean(cover?.nameAr), nameEn: clean(cover?.nameEn),
     descriptionAr: clean(cover?.descriptionAr), descriptionEn: clean(cover?.descriptionEn),
