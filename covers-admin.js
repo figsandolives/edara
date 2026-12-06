@@ -701,8 +701,10 @@ function openCoverProductsPicker() {
 // المنصة نفسها تنفتح داخل iframe: بالنسخة المحلية من «/»، وبالإدارة المنشورة من مجلد picker/.
 let storePicker = null;
 // The version in the link makes the browser load the latest picker page after each update.
-const STORE_PICKER_VERSION = "20261018-3";
-function storePickerUrl() { return window.LOCAL_MODE ? `/?picker=1&v=${STORE_PICKER_VERSION}` : `picker/?picker=1&v=${STORE_PICKER_VERSION}`; }
+const STORE_PICKER_VERSION = "20261206-lang";
+// نافذة المنصة تفتح بلغة الإدارة (عربي/English) عشان أسماء المنتجات تطلع بنفس اللغة.
+function storePickerLang() { try { return localStorage.getItem("adminLang") === "en" ? "en" : "ar"; } catch { return "ar"; } }
+function storePickerUrl() { return window.LOCAL_MODE ? `/?picker=1&lang=${storePickerLang()}&v=${STORE_PICKER_VERSION}` : `picker/?picker=1&lang=${storePickerLang()}&v=${STORE_PICKER_VERSION}`; }
 function sendPickerState() {
   if (!storePicker) return;
   $("#storePickerFrame").contentWindow?.postMessage({ type: "fo-picker-state", selected: [...storePicker.selected] }, location.origin);
@@ -713,7 +715,7 @@ function openStorePicker(options) {
   $("#storePickerTitle").textContent = options.title;
   $("#storePickerHint").textContent = options.hint;
   const frame = $("#storePickerFrame");
-  if (!frame.getAttribute("src")) frame.setAttribute("src", storePickerUrl());
+  if (frame.getAttribute("src") !== storePickerUrl()) frame.setAttribute("src", storePickerUrl());
   $("#storePickerDialog").showModal();
   sendPickerState();
 }

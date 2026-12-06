@@ -4,6 +4,8 @@ const orderingConfig = window.ORDERING_CONFIG || {};
 // وضع الاختيار: المنصة تنفتح داخل الإدارة عشان تختار منها منتجات (للأغلفة).
 // كل الأقسام تبين، والضغط على المنتج يحدده بدل ما يفتحه، وما ينرسل شي للسيرفر غير قراءة الكتالوج.
 const PICKER_MODE = window.FO_PICKER === true || new URLSearchParams(location.search).has("picker");
+// نافذة الاختيار في الإدارة تاخذ لغتها من الرابط (lang=en|ar) حسب لغة الإدارة.
+const PICKER_LANG = PICKER_MODE ? new URLSearchParams(location.search).get("lang") : null;
 if (PICKER_MODE) document.documentElement.classList.add("picker-mode");
 const orderingApiBaseUrl = String(orderingConfig.apiBaseUrl || "").replace(/\/+$/, "");
 let customerSessionToken = localStorage.getItem("figsOlivesCustomerSession") || "";
@@ -302,7 +304,7 @@ const state = {
   products: [], categories: [], headings: [], areas: [], cart: loadUserCart(initialUser), search: "", activeCategory: "all", activeHeadingId: "", activeSubheadingId: "",
   catalogType: entryCatalogType(),
   restaurantEnabled: true,
-  lang: localStorage.getItem("storeLanguage") === "en" ? "en" : "ar",
+  lang: (PICKER_LANG || localStorage.getItem("storeLanguage")) === "en" ? "en" : "ar",
   step: 1, mode: "delivery", area: null, branch: "", addressId: "", address: "",
   name: "", phone: "", order: "", paymentRequestId: "", detailProductId: "",
   paymentMethod: "", deliveryTiming: "asap", scheduledDate: "", scheduledHour: "1",
