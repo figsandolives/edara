@@ -20,6 +20,7 @@ function normalizeAdminCovers(list) {
     nameAr: clean(cover?.nameAr), nameEn: clean(cover?.nameEn),
     descriptionAr: clean(cover?.descriptionAr), descriptionEn: clean(cover?.descriptionEn),
     nameScale: Math.min(1.3, Math.max(0.5, Number(cover?.nameScale) || 1)),
+    hideName: cover?.hideName === true,
     size: cover?.size === "full" ? "full" : "half",
     image: clean(cover?.image),
     innerImage: clean(cover?.innerImage),
@@ -122,7 +123,7 @@ function adminCoverTileMarkup(cover, { preview = false } = {}) {
   const count = coverProductCount(cover);
   return `<div class="world-tile size-${cover.size}${cover.imageMode === "animated" ? " is-animated" : ""}${preview ? " is-preview" : ""}" ${preview ? "" : `draggable="true" data-cover-id="${escapeHtml(cover.id)}" tabindex="0" title="اضغط مرتين للدخول"`}>
     ${cover.imageMode === "animated" ? (adminCoverMosaic(cover) || `<span class="cover-tile-empty">أضف منتجات عشان تتحرك صورها</span>`) : (cover.image ? `<img src="${escapeHtml(cover.image)}" alt="" draggable="false">` : `<span class="cover-tile-empty">بدون صورة</span>`)}
-    <span class="world-tile-copy"><strong><span style="--name-scale:${cover.nameScale || 1}">${escapeHtml(cover.nameAr || "اسم الغلاف")}</span></strong>${cover.descriptionAr ? `<small>${escapeHtml(cover.descriptionAr)}</small>` : ""}</span>
+    ${cover.hideName ? "" : `<span class="world-tile-copy"><strong><span style="--name-scale:${cover.nameScale || 1}">${escapeHtml(cover.nameAr || "اسم الغلاف")}</span></strong>${cover.descriptionAr ? `<small>${escapeHtml(cover.descriptionAr)}</small>` : ""}</span>`}
     <span class="world-tile-count">${coverItemsLabel(count)}</span>
     ${preview ? "" : `<button type="button" class="cover-tile-edit" data-cover-edit="${escapeHtml(cover.id)}">تعديل</button>`}
   </div>`;
@@ -270,6 +271,7 @@ function openCoverDialog(id = "") {
   coverDraft.nameScale = coverDraft.nameScale || 1;
   $("#coverNameScale").value = String(Math.round(coverDraft.nameScale * 100));
   $("#coverNameScaleValue").textContent = `${Math.round(coverDraft.nameScale * 100)}%`;
+  $("#coverHideName").checked = coverDraft.hideName === true;
   $$("input[name='coverSize']").forEach(input => { input.checked = input.value === coverDraft.size; });
   $$("input[name='coverImageMode']").forEach(input => { input.checked = input.value === coverDraft.imageMode; });
   $("#coverCopyFilter").innerHTML = `<option value="">بدون نسخ</option>` + productFilters.map(filter => `<option value="${escapeHtml(filter.id)}">${escapeHtml(filter.nameAr)} (${filter.products.length} منتج)</option>`).join("");
@@ -393,6 +395,7 @@ $("#coverTypeDialog").addEventListener("click", event => {
 });
 $("#coverEditFromPage").addEventListener("click", () => openCoverDialog(activeAdminCoverId));
 ["coverNameAr", "coverDescriptionAr"].forEach(id => $(`#${id}`).addEventListener("input", renderCoverDialogPreview));
+$("#coverHideName").addEventListener("change", event => { coverDraft.hideName = event.target.checked; renderCoverDialogPreview(); });
 $("#coverNameScale").addEventListener("input", event => {
   coverDraft.nameScale = Number(event.target.value) / 100;
   $("#coverNameScaleValue").textContent = `${event.target.value}%`;
@@ -418,7 +421,7 @@ $("#coverForm").addEventListener("submit", event => {
   if (!nameAr || !nameEn) return toast("اكتب اسم الغلاف باللغتين");
   const imageMode = coverImageMode();
   if (imageMode === "photo" && !coverDraft.image) return toast("اختر صورة للغلاف");
-  Object.assign(coverDraft, { nameAr, nameEn, descriptionAr: clean($("#coverDescriptionAr").value), descriptionEn: clean($("#coverDescriptionEn").value), size: coverFormSize(), imageMode });
+  Object.assign(coverDraft, { nameAr, nameEn, descriptionAr: clean($("#coverDescriptionAr").value), descriptionEn: clean($("#coverDescriptionEn").value), size: coverFormSize(), imageMode, hideName: $("#coverHideName").checked });
   if (coverDraft.filtered) syncFilteredOrders(coverDraft);
   const index = covers.findIndex(cover => cover.id === coverDraft.id);
   if (index >= 0) covers[index] = coverDraft; else covers.push(coverDraft);

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=20261203-rest-delivery">
   <link rel="stylesheet" href="strip.css?v=20261018-login-1">
   <link rel="stylesheet" href="covers.css?v=20261028-name-scale-1">
-  <link rel="stylesheet" href="covers-admin.css?v=20261206-lang">
+  <link rel="stylesheet" href="covers-admin.css?v=20261206-hidename">
   <link rel="stylesheet" href="cover-offers-admin.css?v=1">
   <link rel="stylesheet" href="imagemap.css?v=2">
   <link rel="stylesheet" href="imagemap-admin.css?v=3">
@@ -286,6 +286,7 @@
           <label>وصف الغلاف بالإنجليزي<input id="coverDescriptionEn" maxlength="90" dir="ltr"></label>
         </div>
         <label class="strip-speed cover-name-scale"><span>حجم خط اسم الغلاف <output id="coverNameScaleValue">100%</output></span><input id="coverNameScale" type="range" min="50" max="130" step="5" value="100"><small><span>أصغر</span><span>أكبر</span></small></label>
+        <label class="cover-switch cover-hide-name"><input id="coverHideName" type="checkbox"> <span><b>إخفاء الاسم فوق صورة الغلاف</b><small>للصورة اللي فيها الاسم مكتوب. الاسم يبقى للرابط وعنوان صفحة الغلاف، بس ما ينكتب فوق الصورة.</small></span></label>
         <fieldset class="cover-size-choice"><legend>حجم الغلاف</legend>
           <label><input type="radio" name="coverSize" value="full"> <span><b>حجم كامل</b><small>بعرض الشاشة في الهاتف</small></span></label>
           <label><input type="radio" name="coverSize" value="half" checked> <span><b>نصف حجم</b><small>غلافين جنب بعض</small></span></label>
@@ -547,7 +548,7 @@
   <script src="training-mode.js?v=20261202-session"></script>
   <script src="script.js?v=20261203-rest-delivery"></script>
   <script src="imagemap-admin.js?v=2"></script>
-  <script src="covers-admin.js?v=20261206-lang"></script>
+  <script src="covers-admin.js?v=20261206-hidename"></script>
   <script src="cover-offers-admin.js?v=4"></script>
   <script src="strip-admin.js?v=20261119-visibility"></script>
   <script src="live-visitors.js?v=20261019-live-2"></script>
