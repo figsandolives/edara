@@ -13,6 +13,32 @@ let coverDraft = null;
 let coverHelperDraft = [];
 let coverSectionsPicked = new Set();
 let draggedCoverId = "";
+// سهم الاختيار فوق الأغلفة: أغلفة المخبز أو أغلفة المطعم (نسخ المطعم وأغلفته الخاصة).
+let coverSiteFilter = (() => { try { return localStorage.getItem("adminCoverSite") === "restaurant" ? "restaurant" : "bakery"; } catch { return "bakery"; } })();
+const isRestaurantCover = cover => Boolean(cover?.twinOf) || cover?.catalogType === "restaurant";
+function coverOriginal(cover) { return cover?.twinOf ? covers.find(item => item.id === cover.twinOf) || null : null; }
+function coverListedIn(cover, site) {
+  if (site === "bakery") return !isRestaurantCover(cover) && cover.sites !== "restaurant";
+  if (!isRestaurantCover(cover)) return false;
+  const original = coverOriginal(cover);
+  return !original || original.sites !== "bakery";
+}
+function setCoverSiteFilter(site) {
+  coverSiteFilter = site === "restaurant" ? "restaurant" : "bakery";
+  try { localStorage.setItem("adminCoverSite", coverSiteFilter); } catch { /* no storage */ }
+}
+// غلاف للمطعم أو للاثنين: تنبني له نسخة مطعم منفصلة (أقسام ومنتجات مستقلة) لو ما عنده.
+let lastTwinMessage = "";
+function ensureCoverTwin(cover) {
+  if (!cover || isRestaurantCover(cover) || cover.sites === "bakery" || !window.RestaurantTwins) return null;
+  const data = { covers, categories, headings, products };
+  const twin = RestaurantTwins.ensureRestaurantTwin(data, cover.id);
+  if (twin?.twinStats) {
+    const stats = twin.twinStats; delete twin.twinStats;
+    lastTwinMessage = `تم تجهيز نسخة المطعم من «${cover.nameAr}»: ${stats.categories} قسم و${stats.products} منتج — فعّل أصنافها من صفحة اختيار أصناف المطعم`;
+  }
+  return twin;
+}
 
 function normalizeAdminCovers(list) {
   return (Array.isArray(list) ? list : []).map((cover, index) => ({
@@ -168,7 +194,9 @@ function renderCoversPanel() {
   $("#coverPageHead")?.classList.toggle("hidden", !cover);
   $("#coverPageBanner").innerHTML = cover ? coverBannerPreviewMarkup(cover) + (typeof imagePagesStripMarkup === "function" ? imagePagesStripMarkup(cover) : "") : "";
   $("#coverImagePageBtn")?.classList.toggle("hidden", !cover || Boolean(cover.filtered));
-  grid.innerHTML = covers.length ? covers.map(item => adminCoverTileMarkup(item)).join("") : `<div class="covers-empty"><p>ما في أغلفة بعد. اضغط + لإضافة غلاف، أو أضف الأغلفة الست الجاهزة (المعجنات، الخبز، الإفطار، الغداء، المقبلات والسلطات، الحلويات).</p><button type="button" class="primary" id="addReadyCovers">إضافة الأغلفة الست الجاهزة</button></div>`;
+  if ($("#coverSiteFilter")) $("#coverSiteFilter").value = coverSiteFilter;
+  const shown = covers.filter(item => coverListedIn(item, coverSiteFilter));
+  grid.innerHTML = shown.length ? shown.map(item => adminCoverTileMarkup(item)).join("") : covers.length ? `<div class="covers-empty"><p>ما في أغلفة ${coverSiteFilter === "restaurant" ? "للمطعم" : "للمخبز"}. اضغط + لإضافة غلاف، أو غيّر «الغلاف يطلع في» من إعدادات أي غلاف.</p></div>` : `<div class="covers-empty"><p>ما في أغلفة بعد. اضغط + لإضافة غلاف، أو أضف الأغلفة الست الجاهزة (المعجنات، الخبز، الإفطار، الغداء، المقبلات والسلطات، الحلويات).</p><button type="button" class="primary" id="addReadyCovers">إضافة الأغلفة الست الجاهزة</button></div>`;
   const toggle = $("#coverRemoveToggle");
   if (toggle) { toggle.textContent = coverRemoveMode ? "إلغاء" : "حذف أقسام"; toggle.classList.toggle("active", coverRemoveMode); toggle.classList.toggle("hidden", Boolean(cover?.filtered)); }
   $("#coverAddSections").textContent = cover?.filtered ? "+ إضافة منتجات" : "+ إضافة قسم";
@@ -275,6 +303,14 @@ function openCoverDialog(id = "") {
   $("#coverNameScale").value = String(Math.round(coverDraft.nameScale * 100));
   $("#coverNameScaleValue").textContent = `${Math.round(coverDraft.nameScale * 100)}%`;
   $("#coverHideName").checked = coverDraft.hideName === true;
+  // غلاف جديد من قائمة المطعم = غلاف مطعم خاص؛ من قائمة المخبز = للمخبز.
+  if (!existing) { if (coverSiteFilter === "restaurant") coverDraft.catalogType = "restaurant"; else coverDraft.sites = "bakery"; }
+  const original = coverDraft.twinOf ? covers.find(item => item.id === coverDraft.twinOf) : null;
+  const sitesOwner = coverDraft.twinOf ? original : (isRestaurantCover(coverDraft) ? null : coverDraft);
+  $("#coverSitesField").classList.toggle("hidden", !sitesOwner);
+  const sitesValue = sitesOwner ? (sitesOwner.sites === "restaurant" || sitesOwner.sites === "both" ? sitesOwner.sites : "bakery") : "";
+  $$("input[name='coverSites']").forEach(input => { input.checked = input.value === sitesValue; });
+  $("#coverSitesHint").textContent = coverDraft.twinOf ? "هذي نسخة المطعم المنفصلة: تعديلها ما يأثر على غلاف المخبز." : (isRestaurantCover(coverDraft) ? "" : "للمطعم أو للاثنين: تنبني نسخة منفصلة للمطعم، وأصنافها تتفعّل من صفحة اختيار أصناف المطعم.");
   $$("input[name='coverSize']").forEach(input => { input.checked = input.value === coverDraft.size; });
   $$("input[name='coverImageMode']").forEach(input => { input.checked = input.value === coverDraft.imageMode; });
   $("#coverCopyFilter").innerHTML = `<option value="">بدون نسخ</option>` + productFilters.map(filter => `<option value="${escapeHtml(filter.id)}">${escapeHtml(filter.nameAr)} (${filter.products.length} منتج)</option>`).join("");
@@ -382,6 +418,7 @@ $("#coverInnerImageList").addEventListener("drop", event => {
 });
 
 // زر + يسأل أول: غلاف جديد منفصل (أقسام) ولا غلاف مفلتر (منتجات مختارة مثل «نظام الطيبات»).
+$("#coverSiteFilter").addEventListener("change", event => { setCoverSiteFilter(event.target.value); renderCoversPanel(); });
 $("#addCover").addEventListener("click", () => $("#coverTypeDialog").showModal());
 $("#coverTypeDialog").addEventListener("click", event => {
   const card = event.target.closest("[data-cover-type]");
@@ -424,13 +461,22 @@ $("#coverForm").addEventListener("submit", event => {
   if (!nameAr || !nameEn) return toast("اكتب اسم الغلاف باللغتين");
   const imageMode = coverImageMode();
   if (imageMode === "photo" && !coverDraft.image) return toast("اختر صورة للغلاف");
+  const sitesChoice = $("input[name='coverSites']:checked")?.value;
+  const sitesOwnerId = coverDraft.twinOf || (isRestaurantCover(coverDraft) ? "" : coverDraft.id);
   Object.assign(coverDraft, { nameAr, nameEn, descriptionAr: clean($("#coverDescriptionAr").value), descriptionEn: clean($("#coverDescriptionEn").value), size: coverFormSize(), imageMode, hideName: $("#coverHideName").checked });
   if (coverDraft.filtered) syncFilteredOrders(coverDraft);
   const index = covers.findIndex(cover => cover.id === coverDraft.id);
   if (index >= 0) covers[index] = coverDraft; else covers.push(coverDraft);
+  // «الغلاف يطلع في» ينحفظ في الغلاف الأصلي (حتى لو انفتحت الإعدادات من نسخة المطعم).
+  const sitesOwner = sitesOwnerId ? covers.find(item => item.id === sitesOwnerId) : null;
+  if (sitesOwner && ["bakery", "restaurant", "both"].includes(sitesChoice)) {
+    sitesOwner.sites = sitesChoice;
+    if (sitesChoice !== "bakery") ensureCoverTwin(sitesOwner);
+  }
   $("#coverDialog").close();
   markDirty(); render();
-  toast(index >= 0 ? "تم تعديل الغلاف" : "تمت إضافة الغلاف");
+  toast(lastTwinMessage || (index >= 0 ? "تم تعديل الغلاف" : "تمت إضافة الغلاف"));
+  lastTwinMessage = "";
 });
 $("#coverDelete").addEventListener("click", () => {
   const cover = covers.find(item => item.id === coverDraft?.id);

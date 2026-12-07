@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=20261203-rest-delivery">
   <link rel="stylesheet" href="strip.css?v=20261018-login-1">
   <link rel="stylesheet" href="covers.css?v=20261028-name-scale-1">
-  <link rel="stylesheet" href="covers-admin.css?v=20261206-hidename">
+  <link rel="stylesheet" href="covers-admin.css?v=20261207-sites">
   <link rel="stylesheet" href="cover-offers-admin.css?v=1">
   <link rel="stylesheet" href="imagemap.css?v=2">
   <link rel="stylesheet" href="imagemap-admin.css?v=3">
@@ -150,6 +150,9 @@
           <div><h2 id="coversPanelTitle">الأغلفة</h2><small>نفس شكلها في الهاتف. اسحب لتغيير الترتيب، واضغط مرتين للدخول.</small></div>
           <button type="button" class="covers-add" id="addCover" aria-label="إضافة غلاف" title="إضافة غلاف">+</button>
         </header>
+        <label class="cover-site-filter">عرض أغلفة
+          <select id="coverSiteFilter"><option value="bakery">🥖 المخبز — فرع اليرموك</option><option value="restaurant">🍽️ المطعم — فرع أبو الحصانية</option></select>
+        </label>
         <div class="covers-phone"><div class="catalog-worlds-grid" id="coversGrid"></div></div>
       </aside>
       <section class="sections-panel">
@@ -287,6 +290,12 @@
         </div>
         <label class="strip-speed cover-name-scale"><span>حجم خط اسم الغلاف <output id="coverNameScaleValue">100%</output></span><input id="coverNameScale" type="range" min="50" max="130" step="5" value="100"><small><span>أصغر</span><span>أكبر</span></small></label>
         <label class="cover-switch cover-hide-name"><input id="coverHideName" type="checkbox"> <span><b>إخفاء الاسم فوق صورة الغلاف</b><small>للصورة اللي فيها الاسم مكتوب. الاسم يبقى للرابط وعنوان صفحة الغلاف، بس ما ينكتب فوق الصورة.</small></span></label>
+        <fieldset class="cover-size-choice cover-sites-choice" id="coverSitesField"><legend>الغلاف يطلع في</legend>
+          <label><input type="radio" name="coverSites" value="bakery"> <span><b>🥖 للمخبز</b><small>«اطلب من المخبز»</small></span></label>
+          <label><input type="radio" name="coverSites" value="restaurant"> <span><b>🍽️ للمطعم</b><small>«اطلب من المطعم»</small></span></label>
+          <label><input type="radio" name="coverSites" value="both"> <span><b>للاثنين</b><small>نسخة منفصلة للمطعم</small></span></label>
+          <small class="cover-sites-hint" id="coverSitesHint"></small>
+        </fieldset>
         <fieldset class="cover-size-choice"><legend>حجم الغلاف</legend>
           <label><input type="radio" name="coverSize" value="full"> <span><b>حجم كامل</b><small>بعرض الشاشة في الهاتف</small></span></label>
           <label><input type="radio" name="coverSize" value="half" checked> <span><b>نصف حجم</b><small>غلافين جنب بعض</small></span></label>
@@ -546,9 +555,10 @@
   </dialog>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="training-mode.js?v=20261202-session"></script>
-  <script src="script.js?v=20261203-rest-delivery"></script>
+  <script src="script.js?v=20261207-sites"></script>
   <script src="imagemap-admin.js?v=2"></script>
-  <script src="covers-admin.js?v=20261206-keepfields"></script>
+  <script src="restaurant-twins.js?v=20261207-sites"></script>
+  <script src="covers-admin.js?v=20261207-sites"></script>
   <script src="cover-offers-admin.js?v=4"></script>
   <script src="strip-admin.js?v=20261119-visibility"></script>
   <script src="live-visitors.js?v=20261019-live-2"></script>
@@ -559,7 +569,7 @@
   <script src="cart-offers-admin.js?v=6"></script>
   <script src="precautions-admin.js?v=2"></script>
   <script src="api-keys-admin.js?v=10"></script>
-  <script src="i18n-dict.js?v=20261203-rest-delivery"></script>
+  <script src="i18n-dict.js?v=20261207-sites"></script>
   <script src="i18n.js?v=20261118-en-2"></script>
   <script src="assistant-admin.js?v=1"></script>
   <script src="coupons-admin.js?v=20261119-1"></script>

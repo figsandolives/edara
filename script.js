@@ -329,6 +329,8 @@ function normalizeData() {
       nameAr: clean(category.nameAr || category.name) || "قسم جديد",
       nameEn: clean(category.nameEn || category.id) || "New category",
       catalogType: catalogTypeOf(category),
+      // نسخة المطعم من قسم مخبز (restaurant-twins.js).
+      ...(clean(category.twinOf) ? { twinOf: clean(category.twinOf) } : {}),
       active: category.active !== false,
       sectionImage: clean(category.sectionImage),
       ...(["grid", "list"].includes(category.productLayout) ? { productLayout: category.productLayout } : {}),
