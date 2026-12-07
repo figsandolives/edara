@@ -2,7 +2,8 @@
 // الغلاف الأصلي (للمخبز) فيه sites: "bakery" | "restaurant" | "both".
 // لما يكون للمطعم أو للاثنين، ينبني له غلاف توأم (twinOf = id الأصل، catalogType = restaurant)
 // فيه نسخ مستقلة من أقسام المخبز ومنتجاتها (id يبدأ بـ rt-). أقسام المطعم الأصلية ما تنسخ.
-// النسخ مستقلة: أي تعديل على الأصل ما يوصل للنسخة والعكس، وطلب أي نسخة = طلب مطعم.
+// الأغلفة والأقسام وترتيب المنتجات فيها مستقلة بين المخبز والمطعم، وطلب أي نسخة = طلب مطعم.
+// بيانات المنتج نفسه (الاسم، السعر، الصور، الوصف، الخيارات…) مشتركة: تعديلها بأي جهة يوصل للثانية (syncProductTwins).
 // نفس الملف يشتغل في الإدارة (window.RestaurantTwins) وفي سكربت النقل على السيرفر (require).
 (function (root) {
   const PREFIX = "rt-";
@@ -108,7 +109,31 @@
     return { products: selected, updatedAt: Date.now() };
   }
 
-  const api = { PREFIX, twinId, coverSites, twinOfCover, restaurantCoverShown, bakeryCoverShown, ensureRestaurantTwin, defaultRestaurantSelection };
+  // بيانات المنتج المشتركة بين المخبز والمطعم. الباقي (القسم، الترتيب، الإظهار، المخزون، «جديد») لكل موقع بروحه.
+  const SHARED_PRODUCT_FIELDS = ["name", "nameEn", "description", "descriptionEn", "badgeAr", "badgeEn", "image", "images", "price", "originalPrice", "options", "preparation", "minimumOrder", "offer"];
+  const sharedKey = product => JSON.stringify(SHARED_PRODUCT_FIELDS.map(field => product?.[field] ?? null));
+  function copyShared(from, to) {
+    SHARED_PRODUCT_FIELDS.forEach(field => { if (from[field] === undefined) delete to[field]; else to[field] = clone(from[field]); });
+  }
+  // قبل الحفظ: أي منتج انعدل (مقارنة بآخر نسخة محفوظة) تنتقل بياناته المشتركة لنسخته الثانية.
+  // لو انعدل الاثنين بنفس الحفظة، المخبز (الأصل) يغلب. يرجّع عدد المنتجات اللي تحدثت.
+  function syncProductTwins(products, baseProducts) {
+    const byId = new Map((products || []).map(item => [String(item.id), item]));
+    const base = new Map((baseProducts || []).map(item => [String(item.id), item]));
+    let updated = 0;
+    (products || []).forEach(twin => {
+      if (!twin?.twinOf) return;
+      const original = byId.get(String(twin.twinOf));
+      if (!original || sharedKey(original) === sharedKey(twin)) return;
+      const originalChanged = !base.has(String(original.id)) || sharedKey(base.get(String(original.id))) !== sharedKey(original);
+      const twinChanged = base.has(String(twin.id)) && sharedKey(base.get(String(twin.id))) !== sharedKey(twin);
+      if (twinChanged && !originalChanged) copyShared(twin, original); else copyShared(original, twin);
+      updated += 1;
+    });
+    return updated;
+  }
+
+  const api = { PREFIX, SHARED_PRODUCT_FIELDS, syncProductTwins, twinId, coverSites, twinOfCover, restaurantCoverShown, bakeryCoverShown, ensureRestaurantTwin, defaultRestaurantSelection };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.RestaurantTwins = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -994,6 +994,8 @@ async function writeCatalog() {
   if (!currentAdmin || !adminToken) throw new Error("سجّل الدخول بحساب الإدارة أولاً");
   if (!catalogLoaded) throw new Error("الكتالوج ما تحمّل من الخادم؛ حدّث الصفحة قبل الحفظ");
   const seq = catalogDirtySeq;
+  // منتج المخبز ونسخته في المطعم: الاسم والسعر والصور والوصف والخيارات تبقى نفسها بالاثنين.
+  if (window.RestaurantTwins && catalogBasePayload && window.RestaurantTwins.syncProductTwins(products, catalogBasePayload.products)) render();
   let payload = buildCatalogPayload();
   writeCatalogDraft(payload);
   $("#saveState").textContent = "جارٍ الحفظ في الخادم…";
