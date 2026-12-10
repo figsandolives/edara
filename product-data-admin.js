@@ -107,7 +107,7 @@
       const image = imageSource(product);
       return `<div class="pd-row${isComplete(product) ? " done" : ""}" role="row" data-pd-row="${escapeHtml(id)}">
         <div class="pd-cell pd-name" role="cell">
-          ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : `<span class="pd-noimg"></span>`}
+          ${image ? (image.startsWith("product-images/") ? `<img data-src="${escapeHtml(image)}" alt="" loading="lazy">` : `<img src="${escapeHtml(image)}" alt="" loading="lazy">`) : `<span class="pd-noimg"></span>`}
           <div>${area(id, "name", product.name, "اسم المنتج بالعربي")}${area(id, "nameEn", product.nameEn, "Product name in English", "ltr")}</div>
         </div>
         <div class="pd-cell" role="cell"><span class="pd-label">المكونات</span>${area(id, "info.ingAr", info.ingAr, "المكونات بالعربي")}</div>
@@ -116,14 +116,31 @@
         <div class="pd-cell" role="cell"><button type="button" class="pd-nut" data-pd-nut="${escapeHtml(id)}">${nutritionCell(product)}</button></div>
       </div>`;
     }).join("");
-    requestAnimationFrame(() => $$("#productDataRows textarea").forEach(grow));
+    requestAnimationFrame(growAll);
+    hydrateImages();
   }
   window.renderProductData = render;
 
+  // المتصفحات الحديثة تكبّر الخانة لحالها (field-sizing)، وإلا نقيس كل الخانات دفعة وحدة
+  const AUTO_SIZE = typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content");
   function grow(textarea) {
-    if (!textarea.isConnected || !dialog.open) return;
+    if (AUTO_SIZE || !textarea.isConnected || !dialog.open) return;
     textarea.style.height = "auto";
     textarea.style.height = `${textarea.scrollHeight}px`;
+  }
+  function growAll() {
+    if (AUTO_SIZE || !dialog.open) return;
+    const areas = $$("#productDataRows textarea");
+    areas.forEach(area => { area.style.height = "auto"; });
+    const heights = areas.map(area => area.scrollHeight);
+    areas.forEach((area, index) => { area.style.height = `${heights[index]}px`; });
+  }
+  // صور المنتجات المحفوظة بالخادم تحتاج رابطها الكامل
+  async function hydrateImages() {
+    if (typeof resolveAsset !== "function") return;
+    for (const image of $$("#productDataRows img[data-src]")) {
+      try { image.src = await resolveAsset(image.dataset.src); } catch {}
+    }
   }
 
   const productById = id => products.find(item => String(item.id) === String(id));
