@@ -40,7 +40,7 @@
   const hasNutrition = product => Boolean(product.info?.n && Number.isFinite(Number(product.info.n.cal)));
   const isComplete = product => hasNutrition(product) && Boolean(product.info?.ingAr?.trim());
 
-  // نفس منتجات «متابعة المنتجات» (اللي تطلع بالموقع) + أي منتج عنده بيانات
+  // فقط المنتجات المفعّلة والمعروضة بالموقع (داخل الأغلفة، والمنتج وقسمه مفعّلين)
   function listedProducts() {
     const ids = new Set();
     const categoryIds = new Set();
@@ -53,12 +53,12 @@
         } else categoryIds.add(String(item.id));
       }
     }
-    return products.filter(product => {
-      if (isTwin(product)) return false;
-      if (product.info) return true;
-      const shown = ids.has(String(product.id)) || categoryIds.has(String(product.category));
-      return shown && product.active !== false && sectionOf(product) && sectionOf(product).active !== false;
-    });
+    const isShown = product => (ids.has(String(product.id)) || categoryIds.has(String(product.category)))
+      && product.active !== false && sectionOf(product) && sectionOf(product).active !== false;
+    // نسخة المطعم تشارك بيانات منتج المخبز، فنعرض الأصل مرة وحدة لو أي نسخة منهم معروضة
+    const prefix = window.RestaurantTwins?.PREFIX || "rt-";
+    const shownIds = new Set(products.filter(isShown).map(product => isTwin(product) ? String(product.id).slice(prefix.length) : String(product.id)));
+    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)));
   }
 
   const FILTERS = {
