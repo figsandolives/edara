@@ -53,12 +53,19 @@
         } else categoryIds.add(String(item.id));
       }
     }
+    // المنتجات اللي لها خيارات (السمبوسة، الفطاير…) نأجلها لين نلقى لها حل
+    const hasOptions = product => {
+      const o = product.options;
+      if (!o || o.enabled === false) return false;
+      const named = list => Array.isArray(list) && list.some(x => x && (x.nameAr || x.nameEn || (Array.isArray(x.items) && x.items.length)));
+      return named(o.items) || named(o.steps);
+    };
     const isShown = product => (ids.has(String(product.id)) || categoryIds.has(String(product.category)))
       && product.active !== false && sectionOf(product) && sectionOf(product).active !== false;
     // نسخة المطعم تشارك بيانات منتج المخبز، فنعرض الأصل مرة وحدة لو أي نسخة منهم معروضة
     const prefix = window.RestaurantTwins?.PREFIX || "rt-";
     const shownIds = new Set(products.filter(isShown).map(product => isTwin(product) ? String(product.id).slice(prefix.length) : String(product.id)));
-    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)));
+    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product));
   }
 
   const FILTERS = {
