@@ -67,7 +67,12 @@
     const shownIds = new Set(products.filter(isShown).map(product => isTwin(product) ? String(product.id).slice(prefix.length) : String(product.id)));
     // السلال (سلة… أو قسم السلال) تتكون من منتجات ثانية، فما نطلب لها بيانات
     const isBasket = product => /سل[ةه](?=\s|$|\(|،)|سلال/.test(String(product.name || "")) || /سلال/.test(String(sectionOf(product)?.nameAr || ""));
-    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product) && !isBasket(product));
+    // أشياء مو أكل (الفخار، الصابون، الفازلين، المرطب، الزيوت العطرية، المر) ما لها مكونات ولا قيم غذائية
+    const NON_FOOD_IDS = new Set(["53734", "53740"]);
+    const isNonFood = product => /فخار/.test(String(sectionOf(product)?.nameAr || ""))
+      || /صابون|فازلين|مرطب/.test(String(product.name || ""))
+      || NON_FOOD_IDS.has(String(product.id));
+    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product) && !isBasket(product) && !isNonFood(product));
   }
 
   const FILTERS = {
