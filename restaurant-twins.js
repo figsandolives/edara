@@ -110,7 +110,7 @@
   }
 
   // بيانات المنتج المشتركة بين المخبز والمطعم. الباقي (القسم، الترتيب، الإظهار، المخزون، «جديد») لكل موقع بروحه.
-  const SHARED_PRODUCT_FIELDS = ["name", "nameEn", "description", "descriptionEn", "badgeAr", "badgeEn", "image", "images", "price", "originalPrice", "options", "preparation", "minimumOrder", "offer"];
+  const SHARED_PRODUCT_FIELDS = ["name", "nameEn", "description", "descriptionEn", "badgeAr", "badgeEn", "image", "images", "price", "originalPrice", "options", "preparation", "minimumOrder", "offer", "info"];
   const sharedKey = product => JSON.stringify(SHARED_PRODUCT_FIELDS.map(field => product?.[field] ?? null));
   function copyShared(from, to) {
     SHARED_PRODUCT_FIELDS.forEach(field => { if (from[field] === undefined) delete to[field]; else to[field] = clone(from[field]); });

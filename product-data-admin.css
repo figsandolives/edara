@@ -1,0 +1,65 @@
+#productDataDialog{position:fixed;inset:0;width:auto;max-width:none;height:auto;max-height:none;margin:0;padding:0;border:0;border-radius:0}
+#productDataDialog .dialog-card{display:flex;flex-direction:column;gap:10px;height:100%;max-height:none;box-sizing:border-box;border-radius:0;padding:16px max(16px,calc((100% - 1400px)/2));overflow:hidden}
+#productDataDialog .dialog-card>header{margin-bottom:4px}
+#productDataDialog header p{margin:2px 0 0;color:#5d7268;font-size:12px}
+#productDataSearch{width:100%;border:1px solid #d2dfd5;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px}
+.pd-filters{display:flex;flex-wrap:wrap;gap:6px}
+.pd-filters button{display:inline-flex;align-items:center;gap:6px;border:1px solid #d2dfd5!important;border-radius:999px;background:#fff!important;color:#194433!important;padding:7px 12px;font-size:12px;font-weight:800}
+.pd-filters button b{min-width:20px;padding:1px 6px;border-radius:999px;background:#eef4ef;font-size:11px}
+.pd-filters button.active{background:#194433!important;color:#fff!important;border-color:#194433!important}
+.pd-filters button.active b{background:rgba(255,255,255,.2)}
+.pd-table{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid #dbe6dc;border-radius:14px;background:#fff}
+.pd-head,.pd-row{display:grid;grid-template-columns:minmax(220px,1.15fr) minmax(200px,1.3fr) minmax(200px,1.3fr) 130px 190px}
+.pd-head{position:sticky;top:0;z-index:2;background:#194433;color:#fff;font-size:12px;font-weight:800}
+.pd-head span{padding:10px 12px}
+.pd-row{border-top:1px solid #e6eee7;position:relative}
+.pd-row:first-child{border-top:0}
+.pd-row.done::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:3px;background:#3f6b2a}
+.pd-cell{padding:8px;min-width:0;border-inline-start:1px solid #eef3ef}
+.pd-cell:first-child{border-inline-start:0}
+.pd-label{display:none}
+.pd-name{display:flex;gap:8px;align-items:flex-start}
+.pd-name>div{display:grid;gap:2px;flex:1;min-width:0}
+.pd-name img,.pd-noimg{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#eef2ee;flex:0 0 auto}
+.pd-origin{display:grid;align-content:start;gap:2px}
+#productDataDialog textarea{display:block;field-sizing:content;width:100%;box-sizing:border-box;resize:none;overflow:hidden;min-height:0;border:1px solid transparent;border-radius:8px;background:transparent;padding:5px 7px;font:inherit;font-size:12.5px;line-height:1.55;color:#1c2b24;box-shadow:none;transition:background .15s,border-color .15s}
+#productDataDialog textarea:hover{background:#f5f9f6}
+#productDataDialog textarea:focus{background:#fff;border-color:#2c6a50;box-shadow:0 0 0 3px rgba(44,106,80,.12)}
+#productDataDialog textarea::placeholder{color:#a3b3aa}
+#productDataDialog .pd-name textarea[data-pd-field="name"]{font-weight:800;font-size:13px}
+#productDataDialog .pd-name textarea[data-pd-field="nameEn"],#productDataDialog textarea[data-pd-field="info.originEn"]{color:#5d7268;font-size:12px}
+.pd-nut{display:grid;gap:6px;width:100%;height:100%;min-height:52px;text-align:start;border:1px dashed #cfdcd2!important;border-radius:10px;background:#fbfdfb!important;color:#1c2b24!important;padding:8px 10px!important;cursor:pointer;font:inherit}
+.pd-nut:hover{border-color:#2c6a50!important;background:#f1f7f2!important}
+.pd-nut-empty{color:#2c6a50;font-size:12px;font-weight:800;align-self:center}
+.pd-nut-cal{font-size:12px}
+.pd-nut-cal b{font-size:17px}
+.pd-nut-cal small{color:#5d7268;font-size:10.5px}
+.pd-nut-macros{display:flex;flex-wrap:wrap;gap:4px}
+.pd-nut-macros i{font-style:normal;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px}
+.pd-nut-macros .c{background:#e7efe2;color:#3f6b2a}
+.pd-nut-macros .f{background:#fbefd9;color:#9a6711}
+.pd-nut-macros .p{background:#f8e1e1;color:#a32424}
+#productDataNutritionDialog{width:min(440px,calc(100% - 24px))}
+#productDataNutritionDialog .dialog-card{padding:18px}
+#productDataNutritionDialog header{margin-bottom:12px;padding-bottom:10px}
+#productDataNutritionDialog header small{display:block;color:#5d7268;font-size:12px;font-weight:600}
+.pd-nut-per{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px!important;font-size:13px;font-weight:800}
+.pd-nut-per select{width:auto!important;padding:7px 10px!important}
+#pdNutFields{display:grid;gap:6px}
+.pd-nut-field{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:0!important;padding:4px 4px 4px 0;font-size:13px;font-weight:700}
+.pd-nut-field.pd-k-sat,.pd-nut-field.pd-k-trans,.pd-nut-field.pd-k-fib,.pd-nut-field.pd-k-sug{padding-inline-start:16px;font-weight:600;color:#4a5d54}
+.pd-nut-input{display:flex;align-items:center;gap:6px}
+.pd-nut-input input{width:96px!important;text-align:center;font-size:15px!important;font-weight:800;padding:8px!important;font-variant-numeric:tabular-nums}
+.pd-nut-input small{width:34px;color:#5d7268;font-size:11px;font-weight:600}
+#productDataNutritionDialog footer{justify-content:space-between}
+#pdNutClear{color:#a32424;background:#fff0f0}
+@media(max-width:900px){
+  .pd-head{display:none}
+  .pd-table{border:0;background:transparent;display:grid;gap:10px;align-content:start}
+  .pd-row{grid-template-columns:1fr 1fr;border:1px solid #dbe6dc!important;border-radius:14px;background:#fff;overflow:hidden}
+  .pd-row.done::before{inset-block:0 auto;inset-inline:0;width:auto;height:3px}
+  .pd-cell{border-inline-start:0;border-top:1px solid #eef3ef}
+  .pd-name{grid-column:1/-1;border-top:0}
+  .pd-row>.pd-cell:nth-child(2),.pd-row>.pd-cell:nth-child(3){grid-column:1/-1}
+  .pd-label{display:block;color:#5d7268;font-size:10.5px;font-weight:800;padding:0 7px}
+}
