@@ -65,7 +65,9 @@
     // نسخة المطعم تشارك بيانات منتج المخبز، فنعرض الأصل مرة وحدة لو أي نسخة منهم معروضة
     const prefix = window.RestaurantTwins?.PREFIX || "rt-";
     const shownIds = new Set(products.filter(isShown).map(product => isTwin(product) ? String(product.id).slice(prefix.length) : String(product.id)));
-    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product));
+    // السلال (سلة… أو قسم السلال) تتكون من منتجات ثانية، فما نطلب لها بيانات
+    const isBasket = product => /سلة|سلال/.test(String(product.name || "")) || /سلال/.test(String(sectionOf(product)?.nameAr || ""));
+    return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product) && !isBasket(product));
   }
 
   const FILTERS = {
