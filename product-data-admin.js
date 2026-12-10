@@ -70,7 +70,7 @@
     // أشياء مو أكل (الفخار، الصابون، الفازلين، المرطب، الزيوت العطرية، المر) ما لها مكونات ولا قيم غذائية
     const NON_FOOD_IDS = new Set(["53734", "53740"]);
     const isNonFood = product => /فخار/.test(String(sectionOf(product)?.nameAr || ""))
-      || /صابون|فازلين|مرطب/.test(String(product.name || ""))
+      || /صابون|فازلين|مرطب|(جرة|كوب|ماعون|قدر|صحن)[^،]*فخار/.test(String(product.name || ""))
       || NON_FOOD_IDS.has(String(product.id));
     return products.filter(product => !isTwin(product) && shownIds.has(String(product.id)) && !hasOptions(product) && !isBasket(product) && !isNonFood(product));
   }
