@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="wa-ads-admin.css?v=1">
   <link rel="stylesheet" href="cart-offers-admin.css?v=2">
   <link rel="stylesheet" href="product-tracking-admin.css?v=2">
-  <link rel="stylesheet" href="product-data-admin.css?v=2">
+  <link rel="stylesheet" href="product-data-admin.css?v=3">
   <link rel="stylesheet" href="new-arrivals-admin.css?v=20261130-switch">
   <link rel="stylesheet" href="precautions-admin.css?v=2">
   <link rel="stylesheet" href="api-keys-admin.css?v=1">
@@ -581,7 +581,7 @@
         <button type="button" class="icon-btn" data-close-dialog="productDataNutritionDialog" aria-label="إغلاق">×</button>
       </header>
       <label class="pd-nut-per">القيم لكل
-        <select id="pdNutPer"><option value="g">100 جم</option><option value="ml">100 مل</option></select>
+        <span class="pd-nut-per-in"><input id="pdNutAmount" type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="100"><select id="pdNutPer"><option value="g">جم</option><option value="ml">مل</option></select></span>
       </label>
       <div id="pdNutFields"></div>
       <footer>
@@ -600,7 +600,7 @@
   <script src="strip-admin.js?v=20261119-visibility"></script>
   <script src="live-visitors.js?v=20261019-live-2"></script>
   <script src="product-tracking-admin.js?v=5"></script>
-  <script src="product-data-admin.js?v=4"></script>
+  <script src="product-data-admin.js?v=5"></script>
   <script src="training-review.js?v=20261026-training-1"></script>
   <script src="custom-subs-admin.js?v=1"></script>
   <script src="wa-ads-admin.js?v=1"></script>

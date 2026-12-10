@@ -64,3 +64,5 @@
   .pd-label{display:block;color:#5d7268;font-size:10.5px;font-weight:800;padding:0 7px}
 }
 @supports (field-sizing:content){.pd-row{content-visibility:auto;contain-intrinsic-size:auto 110px}}
+.pd-nut-per-in{display:flex;align-items:center;gap:6px}
+#pdNutAmount{width:80px!important;text-align:center;font-size:15px!important;font-weight:800;padding:7px!important}

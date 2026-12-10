@@ -90,7 +90,8 @@
     if (!hasNutrition(product)) return `<span class="pd-nut-empty">+ أضف القيم الغذائية</span>`;
     const n = product.info.n;
     const per = product.info.per === "ml" ? "مل" : "جم";
-    return `<span class="pd-nut-cal"><b>${fmt(n.cal)}</b> سعرة <small>لكل 100 ${per}</small></span>
+    const amount = Number(product.info.perAmount) > 0 ? fmt(product.info.perAmount) : "100";
+    return `<span class="pd-nut-cal"><b>${fmt(n.cal)}</b> سعرة <small>لكل ${amount} ${per}</small></span>
       <span class="pd-nut-macros"><i class="c">كارب ${fmt(n.carb)}</i><i class="f">دهون ${fmt(n.fat)}</i><i class="p">بروتين ${fmt(n.pro)}</i></span>`;
   }
 
@@ -207,6 +208,7 @@
     const n = product.info?.n || {};
     $("#pdNutName").textContent = product.name || product.nameEn || id;
     $("#pdNutPer").value = product.info?.per === "ml" ? "ml" : "g";
+    $("#pdNutAmount").value = Number(product.info?.perAmount) > 0 ? fmt(product.info.perAmount) : "100";
     $("#pdNutFields").innerHTML = NUTRIENTS.map(([key, label, unit]) => `
       <label class="pd-nut-field pd-k-${key}"><span>${label}</span>
         <span class="pd-nut-input"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-pd-n="${key}" value="${escapeHtml(n[key] ?? "") === "" ? "" : fmt(n[key])}" placeholder="0"><small>${unit}</small></span>
@@ -218,7 +220,7 @@
 
   // أي رقم ينكتب بالعربي يتحول على طول إنجليزي داخل الخانة
   nutDialog.addEventListener("input", event => {
-    const input = event.target.closest("[data-pd-n]");
+    const input = event.target.closest("[data-pd-n], #pdNutAmount");
     if (!input) return;
     const fixed = toEnglishNumber(input.value);
     if (fixed !== input.value) {
@@ -252,6 +254,8 @@
     const info = ensureInfo(product);
     info.n = values;
     info.per = $("#pdNutPer").value === "ml" ? "ml" : "g";
+    const amount = Number(toEnglishNumber($("#pdNutAmount").value));
+    if (amount > 0 && amount !== 100) info.perAmount = amount; else delete info.perAmount;
     markDirty();
     nutDialog.close();
     render();
@@ -264,6 +268,7 @@
     if (!confirm(`مسح القيم الغذائية لـ «${product.name}»؟ صفحته بالمتجر ترجع للتصميم العادي.`)) return;
     delete product.info.n;
     delete product.info.per;
+    delete product.info.perAmount;
     markDirty();
     nutDialog.close();
     render();
