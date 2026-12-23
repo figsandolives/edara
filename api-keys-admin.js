@@ -35,6 +35,7 @@
   function render() {
     if (screen === "form") return renderForm();
     if (screen === "token") return renderToken();
+    if (screen === "chats") return;
     renderList();
   }
 
@@ -50,7 +51,8 @@
     }).join("");
     view.innerHTML = `${header("مفاتيح API")}
       <button type="button" class="primary ak-add" data-ak="new" ${loaded ? "" : "disabled"}>＋ مفتاح جديد</button>
-      <p class="ak-hint">كل مفتاح لجهة وحدة. أنت تحدد شنو تشوف وشنو تعدل، وتقدر توقفه أو تحذفه بأي وقت. المفاتيح ما توصل أبداً لعنوان الزبون، ولا لاسمه ورقمه إلا إذا حطيت علامة «اسم ورقم الزائر» أو «اسم ورقم صاحب السلة».</p>
+      <button type="button" class="ak-chats" data-ak="chats"><span>محادثات زيتون<small>كل المحادثات بوقتها، وتقرير بأي تاريخ</small></span><i aria-hidden="true">←</i></button>
+      <p class="ak-hint">كل مفتاح لجهة وحدة. أنت تحدد شنو تشوف وشنو تعدل، وتقدر توقفه أو تحذفه بأي وقت. المفاتيح ما توصل أبداً لعنوان الزبون، ولا لاسمه ورقمه إلا إذا حطيت علامة «اسم ورقم الزائر» أو «اسم ورقم صاحب السلة» أو «محادثات الواتساب كاملة».</p>
       <div class="ak-list">${loadError ? `<p class="ak-empty ak-error">${esc(loadError)}</p>` : !loaded ? `<p class="ak-empty">جاري التحميل…</p>` : cards || `<p class="ak-empty">لا توجد مفاتيح إلى الآن.</p>`}</div>`;
   }
 
@@ -123,7 +125,7 @@
     const lines = [
       "Figs & Olives API", `Base URL: ${BASE}`, `Header:   Authorization: Bearer ${token || "<YOUR_KEY>"}`,
       `Server-to-server only (no browser/CORS). Limit: ${ratePerMinute} requests per minute. Times are Kuwait time (+03:00). Amounts are KWD strings with 3 decimals.`,
-      (has("carts.contact:read") || has("visits.contact:read") || has("coupons.contact:read") || has("cart_offers.contact:read")) ? `Customer name and phone are returned only on ${[has("visits.contact:read") && "/visits", has("carts.contact:read") && "/carts/abandoned", has("coupons.contact:read") && "/coupons", has("cart_offers.contact:read") && "/cart-offers"].filter(Boolean).join(", ")}. Never addresses, notes or payment details.` : "No names, phone numbers, addresses, notes or payment details are ever returned.", "",
+      (has("chats:read") || has("carts.contact:read") || has("visits.contact:read") || has("coupons.contact:read") || has("cart_offers.contact:read")) ? `Customer name and phone are returned only on ${[has("visits.contact:read") && "/visits", has("carts.contact:read") && "/carts/abandoned", has("coupons.contact:read") && "/coupons", has("cart_offers.contact:read") && "/cart-offers", has("chats:read") && "/chats"].filter(Boolean).join(", ")}. Never addresses, notes or payment details.` : "No names, phone numbers, addresses, notes or payment details are ever returned.", "",
       "GET /health  -> {\"ok\": true, \"time\": \"...\"}", "GET /me      -> the permissions of this key"
     ];
     if (has("orders:read")) lines.push("",
@@ -168,6 +170,15 @@
       "  abandoned_cart also: min_cart_kwd, comparison_group_percent (carts left without a message on purpose; see /cart-offers/holdout-report). site_browse also: max_per_day.",
       "", "GET /cart-offers/holdout-report?from=<ISO8601>",
       "  Did the abandoned-cart message bring sales: carts that got it vs the comparison group that did not, counting orders within 24h of the message time.");
+    if (has("chats:read")) lines.push("", "GET /chats?from=YYYY-MM-DD&to=YYYY-MM-DD   (Kuwait days, both included; at most 92 days per call; ISO8601 times also work; optional phone=<8 digits>)",
+      "  Every WhatsApp message on the store's assistant number (Zaytoon) since 2026-12-23, oldest first:",
+      "  message_id, sent_at, customer_phone (null when WhatsApp hides it), customer_name (null when unknown), is_test (the owner's own number),",
+      "  sender (campaign = campaign message sent, customer, zaytoon = the assistant's answer, staff = answered by hand from the phone), type (text | image | audio | video | sticker | document | location | contact | reaction; audio text is a transcript), text, attachment, campaign (intro | delivery_prices).",
+      "  Add format=csv to download the same as a file that opens in Excel.",
+      "GET /chats?cursor=<next_cursor>&limit=<1..500>",
+      "  To keep your own copy up to date: start without a cursor, save next_cursor, and send it on the next call to get only newer messages. Repeat while has_more is true.",
+      "GET /chats/report?from=YYYY-MM-DD&to=YYYY-MM-DD",
+      "  A ready report: totals{customers, messages, from_customers, from_zaytoon, from_staff, campaign_messages, campaign_customers, campaign_customers_replied} and conversations[{customer_phone, customer_name, first_message_at, last_message_at, messages[]}].");
     if (has("catalog:read")) lines.push("", "GET /catalog", "  active_coupons[]: codes of coupons that work now.", "  products[]: product_id, name, name_en, catalog, category_id, category, category_en, price_kwd (current price), on_sale, original_price_kwd (price before discount, or null), coupons_blocked[] (coupons refused when this product is in the cart), available.", "  Coupons never discount a product with on_sale = true.");
     if (has("catalog.availability:write")) lines.push("", "POST /products/<product_id>/availability   body: {\"available\": true|false}", "  Marks a product available or sold out. Nothing else can be changed.");
     lines.push("", "Tracked links: add ?ref=<link id>&cid=<click id> to any figsolives.online page. ref: a-z 0-9 . _ - (max 80). cid: letters, digits, _ - (max 40). The site remembers them for 30 days.",
@@ -181,6 +192,7 @@
     if (!response.ok) throw new Error(result.error || "تعذر تنفيذ الطلب");
     return result;
   }
+  const chatsView = window.createChatsView({ view, header, request, isOpen: () => dialog.open && screen === "chats" });
   async function load() {
     loadError = "";
     render();
@@ -197,7 +209,7 @@
   }
 
   menuButton.addEventListener("click", () => { screen = "list"; shownToken = ""; dialog.showModal(); load(); });
-  dialog.addEventListener("close", () => { shownToken = ""; });
+  dialog.addEventListener("close", () => { shownToken = ""; chatsView.stop(); });
   dialog.addEventListener("change", event => { if (event.target.name === "scope") syncScopeRows(); });
   dialog.addEventListener("click", async event => {
     const open = event.target.closest("[data-ak-open]");
@@ -208,6 +220,9 @@
     try {
       if (action === "close") dialog.close();
       else if (action === "list") { shownToken = ""; screen = "list"; render(); }
+      else if (action === "chats") { screen = "chats"; chatsView.render(); }
+      else if (action === "chats-excel") chatsView.excel();
+      else if (action === "chats-print") chatsView.print();
       else if (action === "new") { selectedId = ""; screen = "form"; render(); }
       else if (action === "pick-read" || action === "pick-none") {
         view.querySelectorAll('input[name="scope"]').forEach(box => { box.disabled = false; box.checked = action === "pick-read" && box.value.endsWith(":read"); });
@@ -240,7 +255,7 @@
     errorBox.textContent = "";
     if (!chosen.length) { errorBox.textContent = "اختر صلاحية وحدة على الأقل"; return; }
     if (chosen.some(id => id.endsWith(":write")) && !window.confirm("هالمفتاح يقدر يعدل على الموقع، مو بس يقرأ. متأكد؟")) return;
-    const newContact = ["carts.contact:read", "visits.contact:read", "coupons.contact:read", "cart_offers.contact:read"].some(id => chosen.includes(id) && !(key?.scopes || []).includes(id));
+    const newContact = ["carts.contact:read", "visits.contact:read", "coupons.contact:read", "cart_offers.contact:read", "chats:read"].some(id => chosen.includes(id) && !(key?.scopes || []).includes(id));
     if (newContact && !window.confirm("هالمفتاح بيشوف أسماء الزباين وأرقام هواتفهم. متأكد إنك تبي تعطيها لهالجهة؟")) return;
     submitButton.disabled = true;
     try {

@@ -43,3 +43,41 @@
 .ak-warn{margin:0 0 14px;padding:12px;border-radius:13px;background:#fbf1dc;color:#6f5110;font-size:14px;line-height:1.8}
 .ak-copy{margin-bottom:12px}
 @media (max-width:480px){.ak-row{grid-template-columns:minmax(0,1fr) 46px 46px;padding:10px}}
+/* محادثات زيتون */
+.ak-chats{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#f2f7f4;color:var(--green);font:inherit;font-size:15px;font-weight:800;text-align:start;cursor:pointer}
+.ak-chats:hover{border-color:var(--green)}
+.ak-chats small{display:block;margin-top:2px;color:var(--muted);font-size:13px;font-weight:400}
+.ch-range{display:flex;flex-wrap:wrap;gap:7px}
+.ch-range button{min-height:38px;padding:6px 14px;border:1px solid var(--line);border-radius:20px;background:#fff;color:var(--green);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ch-range button.is-on{border-color:var(--green);background:var(--green);color:#fff}
+.ch-dates{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.ch-dates label{display:grid;gap:5px;min-width:0;color:var(--green);font-size:13px;font-weight:800}
+.ch-dates input{min-width:0;min-height:44px}
+.ch-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.ch-actions button{min-height:44px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--green);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.ch-actions button.primary{border-color:var(--green);background:var(--green);color:#fff}
+.ch-actions button:disabled{opacity:.45;cursor:default}
+.ch-live{min-height:20px;margin:10px 0 6px;color:var(--green);font-size:13px}
+.ch-counts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px;color:var(--muted);font-size:13px}
+.ch-counts b{margin-inline-end:5px;color:var(--ink);font-size:16px}
+.ch-chat{border:1px solid var(--line);border-radius:15px;background:#fff;overflow:hidden}
+.ch-chat summary{display:grid;gap:3px;padding:13px 14px;cursor:pointer;list-style:none}
+.ch-chat summary::-webkit-details-marker{display:none}
+.ch-chat[open] summary{border-bottom:1px solid var(--line);background:#f7f9f8}
+.ch-top{display:flex;justify-content:space-between;gap:10px}
+.ch-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.ch-top time{flex:none;color:var(--muted);font-size:13px}
+.ch-sub{color:var(--muted);font-size:13px}.ch-sub b{color:var(--green)}
+.ch-last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:14px;text-align:start}
+.ch-chat[open] .ch-last{display:none}
+.ch-line{display:grid;gap:10px;padding:14px}
+.ch-day{margin:0;text-align:center;color:var(--muted);font-size:12px}
+.ch-msg{justify-self:start;max-width:86%}
+.ch-msg small{display:block;margin:0 4px 3px;color:var(--muted);font-size:12px}
+.ch-msg p{margin:0;padding:9px 13px;border-radius:14px;background:#eef1ef;font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-msg:not(.is-customer){justify-self:end}
+.ch-msg.is-zaytoon p{background:#dcebe2}
+.ch-msg.is-campaign p{background:#fbf1dc}
+.ch-msg.is-staff p{background:#e3ebf5}
+.ch-print{position:fixed;width:0;height:0;border:0;visibility:hidden}
+@media (max-width:480px){.ch-actions{grid-template-columns:1fr}}
