@@ -51,7 +51,7 @@
     }).join("");
     view.innerHTML = `${header("مفاتيح API")}
       <button type="button" class="primary ak-add" data-ak="new" ${loaded ? "" : "disabled"}>＋ مفتاح جديد</button>
-      <button type="button" class="ak-chats" data-ak="chats"><span>محادثات زيتون<small>كل المحادثات بوقتها، وتقرير بأي تاريخ</small></span><i aria-hidden="true">←</i></button>
+      <button type="button" class="ak-chats" data-ak="chats"><span>محادثات الواتساب<small>كل المحادثات بوقتها، وتقرير بأي تاريخ</small></span><i aria-hidden="true">←</i></button>
       <p class="ak-hint">كل مفتاح لجهة وحدة. أنت تحدد شنو تشوف وشنو تعدل، وتقدر توقفه أو تحذفه بأي وقت. المفاتيح ما توصل أبداً لعنوان الزبون، ولا لاسمه ورقمه إلا إذا حطيت علامة «اسم ورقم الزائر» أو «اسم ورقم صاحب السلة» أو «محادثات الواتساب كاملة».</p>
       <div class="ak-list">${loadError ? `<p class="ak-empty ak-error">${esc(loadError)}</p>` : !loaded ? `<p class="ak-empty">جاري التحميل…</p>` : cards || `<p class="ak-empty">لا توجد مفاتيح إلى الآن.</p>`}</div>`;
   }
@@ -192,7 +192,7 @@
     if (!response.ok) throw new Error(result.error || "تعذر تنفيذ الطلب");
     return result;
   }
-  const chatsView = window.createChatsView({ view, header, request, isOpen: () => dialog.open && screen === "chats" });
+  const chatsView = window.createChatsView({ view, request, isOpen: () => dialog.open && screen === "chats" });
   async function load() {
     loadError = "";
     render();
@@ -209,6 +209,7 @@
   }
 
   menuButton.addEventListener("click", () => { screen = "list"; shownToken = ""; dialog.showModal(); load(); });
+  document.getElementById("waChatsPage")?.addEventListener("click", () => { screen = "chats"; shownToken = ""; dialog.showModal(); chatsView.render({ back: false }); });
   dialog.addEventListener("close", () => { shownToken = ""; chatsView.stop(); });
   dialog.addEventListener("change", event => { if (event.target.name === "scope") syncScopeRows(); });
   dialog.addEventListener("click", async event => {
@@ -219,7 +220,7 @@
     const action = button.dataset.ak, key = selected();
     try {
       if (action === "close") dialog.close();
-      else if (action === "list") { shownToken = ""; screen = "list"; render(); }
+      else if (action === "list") { chatsView.stop(); shownToken = ""; screen = "list"; render(); }
       else if (action === "chats") { screen = "chats"; chatsView.render(); }
       else if (action === "chats-excel") chatsView.excel();
       else if (action === "chats-print") chatsView.print();
