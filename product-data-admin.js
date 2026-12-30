@@ -35,7 +35,7 @@
     return text;
   }
 
-  const isTwin = product => String(product.id).startsWith(window.RestaurantTwins?.PREFIX || "rt-");
+  const isTwin = product => String(product.id).startsWith("rt-");
   const sectionOf = product => categories.find(category => category.id === product.category);
   const hasNutrition = product => Boolean(product.info?.n && Number.isFinite(Number(product.info.n.cal)));
   const isComplete = product => hasNutrition(product) && Boolean(product.info?.ingAr?.trim());
@@ -63,7 +63,7 @@
     const isShown = product => (ids.has(String(product.id)) || categoryIds.has(String(product.category)))
       && product.active !== false && sectionOf(product) && sectionOf(product).active !== false;
     // نسخة المطعم تشارك بيانات منتج المخبز، فنعرض الأصل مرة وحدة لو أي نسخة منهم معروضة
-    const prefix = window.RestaurantTwins?.PREFIX || "rt-";
+    const prefix = "rt-";
     const shownIds = new Set(products.filter(isShown).map(product => isTwin(product) ? String(product.id).slice(prefix.length) : String(product.id)));
     // السلال (سلة… أو قسم السلال) تتكون من منتجات ثانية، فما نطلب لها بيانات
     const isBasket = product => /سل[ةه](?=\s|$|\(|،)|سلال/.test(String(product.name || "")) || /سلال/.test(String(sectionOf(product)?.nameAr || ""));

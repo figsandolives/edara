@@ -170,7 +170,7 @@ function mountOfferAdminPage(kind) {
             <label>أقصى خصم (د.ك) <small>0 = بدون حد</small><input name="maxDiscount" type="number" min="0" step="0.001" value="${s.maxDiscount || 0}"></label>
             <label>أقل قيمة للمنتجات المشمولة (د.ك)<input name="minSubtotal" type="number" min="0" step="0.001" value="${s.minSubtotal || 0}"></label>
             <label>طريقة الاستلام<select name="fulfillment"><option value="all">الكل</option><option value="delivery" ${s.fulfillment === "delivery" ? "selected" : ""}>توصيل فقط</option><option value="pickup" ${s.fulfillment === "pickup" ? "selected" : ""}>استلام فقط</option></select></label>
-            <label>نوع الطلب<select name="catalogType"><option value="all">الكل</option><option value="bakery" ${s.catalogType === "bakery" ? "selected" : ""}>المخبز فقط</option><option value="restaurant" ${s.catalogType === "restaurant" ? "selected" : ""}>المطعم فقط</option></select></label>`}
+            <label>الفرع<select name="catalogType"><option value="all">الكل</option><option value="bakery" ${s.catalogType === "bakery" ? "selected" : ""}>فرع حولي فقط</option><option value="restaurant" ${s.catalogType === "restaurant" ? "selected" : ""}>فرع أبو الحصانية فقط</option></select></label>`}
           </div>
           ${product ? `<p class="co-muted">الخصم على المنتج اللي تصفحه بس. المنتجات اللي عليها خصم مسبقاً أو سعرها بالخيارات ما تنرسل عنها رسالة.</p>` : `<label class="co-check"><input type="checkbox" name="excludeSaleItems" ${s.excludeSaleItems !== false ? "checked" : ""}> المنتجات التي عليها خصم مسبقاً غير مشمولة</label>`}
         </section>

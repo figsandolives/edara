@@ -31,7 +31,7 @@
     images: "الصور", image: "الصور", options: "الخيارات", active: "الظهور", availability: "حالة التوفر", category: "القسم", inventory: "الكمية",
     badgeAr: "العبارة المميزة", badgeEn: "العبارة المميزة", preparation: "وقت التحضير"
   };
-  const CATEGORY_FIELDS = { nameAr: "الاسم", nameEn: "الاسم الإنجليزي", active: "الظهور", sectionImage: "الصورة التوضيحية", catalogType: "يخص" };
+  const CATEGORY_FIELDS = { nameAr: "الاسم", nameEn: "الاسم الإنجليزي", active: "الظهور", sectionImage: "الصورة التوضيحية" };
   const HEADING_FIELDS = { nameAr: "الاسم", nameEn: "الاسم الإنجليزي", categoryIds: "الأقسام", subheadings: "العناوين الفرعية" };
 
   const sorted = value => Array.isArray(value) ? value.map(sorted)

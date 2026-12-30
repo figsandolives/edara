@@ -1,5 +1,6 @@
 // قاموس ترجمة واجهة الإدارة إلى الإنجليزية (النص العربي كما يظهر ← الإنجليزي)
 window.ADMIN_I18N_EN = {
+  "سعر التوصيل د.ك": "Delivery fee (KWD)", "الطلب يروح إلى": "Orders go to", "فرع حولي": "Hawalli branch", "فرع أبو الحصانية": "Abu Al Hasaniya branch", "الفرع": "Branch", "فرع حولي فقط": "Hawalli branch only", "فرع أبو الحصانية فقط": "Abu Al Hasaniya branch only",
   "🥖 توصيل المخبز د.ك": "🥖 Bakery delivery (KWD)", "🍽️ توصيل المطعم د.ك": "🍽️ Restaurant delivery (KWD)", "🥖 سعر توصيل المخبز د.ك": "🥖 Bakery delivery fee (KWD)", "🍽️ سعر توصيل المطعم د.ك": "🍽️ Restaurant delivery fee (KWD)", "فارغ = نفس سعر المخبز": "Empty = same as bakery", "تم تعديل سعر توصيل المطعم — جارٍ الحفظ": "Restaurant delivery fee changed — saving",
   "كوبونات الخصم": "Discount coupons",
   "إظهار الشريط المتحرك للزبائن": "Show the moving strip to customers",

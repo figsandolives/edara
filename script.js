@@ -63,7 +63,6 @@ let covers = [];
 let qualityStrip = null;
 let newArrivalsEnabled = true;
 let precautionQuestions = []; // الأسئلة الاحترازية (precautions-admin.js)
-let restaurantEnabled = true;
 let products = [];
 let deliveryAreas = [];
 let appearance = { ...DEFAULT_APPEARANCE };
@@ -121,8 +120,8 @@ function normalizeDeliveryAreas(value) {
       nameEn,
       name: nameAr,
       price: Math.max(0, Number(area.price) || 0),
-      // سعر التوصيل لفواتير المطعم؛ فارغ = نفس سعر المخبز.
-      ...(area.restaurantPrice !== "" && area.restaurantPrice != null && Number.isFinite(Number(area.restaurantPrice)) && Number(area.restaurantPrice) >= 0 ? { restaurantPrice: Number(area.restaurantPrice) } : {}),
+      // الفرع اللي يستلم طلبات المنطقة: hawalli = حولي، abu = أبو الحصانية.
+      branch: area.branch === "abu" ? "abu" : "hawalli",
       order: Number(area.order) || index + 1
     };
   }).filter(area => area.nameAr).sort((a, b) => a.order - b.order)
@@ -145,12 +144,7 @@ function clean(value) {
   return String(value || "").trim();
 }
 
-function catalogTypeOf(entry) {
-  return entry?.catalogType === "restaurant" ? "restaurant" : "bakery";
-}
-
-// Bakery and restaurant categories are managed in one list; restaurant ones are
-// marked in red. activeCatalogType now only selects which storefront look is edited.
+// كل الأقسام للموقع الواحد: ما في قسم يخص المخبز أو المطعم.
 function scopedCategories() {
   return categories;
 }
@@ -328,9 +322,8 @@ function normalizeData() {
       id: clean(category.id) || `category-${Date.now()}-${index}`,
       nameAr: clean(category.nameAr || category.name) || "قسم جديد",
       nameEn: clean(category.nameEn || category.id) || "New category",
-      catalogType: catalogTypeOf(category),
-      // نسخة المطعم من قسم مخبز (restaurant-twins.js).
-      ...(clean(category.twinOf) ? { twinOf: clean(category.twinOf) } : {}),
+      // تنبيه «الصور كما تقدم بالمطعم» فوق أقسام أطباق المطعم.
+      ...(category.tablePhotos === true ? { tablePhotos: true } : {}),
       active: category.active !== false,
       sectionImage: clean(category.sectionImage),
       ...(["grid", "list"].includes(category.productLayout) ? { productLayout: category.productLayout } : {}),
@@ -351,7 +344,6 @@ function normalizeData() {
       description: clean(product.description),
       descriptionEn: clean(product.descriptionEn),
       category: clean(product.category),
-      catalogType: catalogTypeOf(product),
       active: product.active !== false,
       availability: { status: ["sold_out", "unavailable"].includes(product.availability?.status) ? product.availability.status : "available", cycleId: String(product.availability?.cycleId || "") },
       price: Number(product.price) || 0,
@@ -364,10 +356,6 @@ function normalizeData() {
       order: Number(product.order) || index + 1
     };
   });
-  // The server decides whether an order is a restaurant order from the products'
-  // catalogType, so every product always follows the type of its category.
-  const categoryTypes = new Map(categories.map(category => [category.id, category.catalogType]));
-  products.forEach(product => { if (categoryTypes.has(product.category)) product.catalogType = categoryTypes.get(product.category); });
   categories.forEach((category) => normalizeProductOrder(category.id));
   normalizeProductOrder("");
   productFilters = (Array.isArray(productFilters) ? productFilters : []).map((filter, index) => ({
@@ -510,9 +498,6 @@ function applyRemoteCatalog(catalog) {
   newArrivalsEnabled = catalog?.newArrivalsEnabled !== false;
   precautionQuestions = typeof normalizePrecautionQuestions === "function" ? normalizePrecautionQuestions(catalog?.precautionQuestions) : (Array.isArray(catalog?.precautionQuestions) ? catalog.precautionQuestions : []);
   if (typeof renderStripSettings === "function") renderStripSettings();
-  restaurantEnabled = catalog?.restaurantEnabled !== false;
-  $("#restaurantEnabled").checked = restaurantEnabled;
-  $("#restaurantEnabledLabel").textContent = restaurantEnabled ? "مفعّل" : "مغلق";
   deliveryAreas = normalizeDeliveryAreas(catalog?.deliveryAreas);
   catalogAppearances = normalizeCatalogAppearances(catalog?.appearance);
   advertisement = normalizeAdvertisement(catalog?.advertisement);
@@ -526,23 +511,6 @@ function applyRemoteCatalog(catalog) {
   renderAppearanceSettings();
 }
 
-// One-time move after merging the two lists: the bakery categories (and their
-// headings) keep their order at the top and the restaurant categories follow
-// them. Headings get the order of the category after them, so they keep their
-// place when normalizeData renumbers the categories 1..N.
-function migrateMergedCatalogOrder() {
-  const byOrder = (a, b) => Number(a.item.order) - Number(b.item.order) || (a.kind === "heading" ? -1 : 1);
-  const entries = [...categories.map(item => ({ kind: "category", item })), ...headings.map(item => ({ kind: "heading", item }))];
-  const ordered = [
-    ...entries.filter(entry => catalogTypeOf(entry.item) === "bakery").sort(byOrder),
-    ...entries.filter(entry => catalogTypeOf(entry.item) === "restaurant").sort(byOrder)
-  ];
-  let categoryOrder = 0;
-  ordered.forEach(entry => { entry.item.order = entry.kind === "category" ? ++categoryOrder : categoryOrder + 1; });
-  catalogMergeOrderMigrationComplete = true;
-  render();
-  markDirty("تم ترتيب أقسام المخبز أولاً ثم أقسام المطعم — جارٍ الحفظ");
-}
 
 // الحفظ يرسل الكتالوج كله، فما نسمح فيه إلا بعد ما ينزل الكتالوج الحقيقي من الخادم.
 let catalogLoaded = false;
@@ -564,7 +532,6 @@ async function loadData() {
   catalogLoaded = true;
   $("#saveState").textContent = "تم تحميل آخر نسخة من الخادم";
   restoreCatalogDraft(remoteCatalog);
-  if (!catalogMergeOrderMigrationComplete) migrateMergedCatalogOrder();
   loadCustomers();
   loadVisitorPresence();
   loadAvailabilityNotifications();
@@ -654,8 +621,7 @@ function orderedNewArrivals() {
 
 function renderNewArrivalsAdmin() {
   const items = orderedNewArrivals();
-  const visibleSections = new Set(categories.filter(category => category.active
-    && (restaurantEnabled || catalogTypeOf(category) !== "restaurant")).map(category => category.id));
+  const visibleSections = new Set(categories.filter(category => category.active).map(category => category.id));
   $("#newArrivalsEmpty").classList.toggle("hidden", Boolean(items.length));
   $("#newArrivalsList").innerHTML = items.map((product, index) => {
     const id = escapeHtml(product.id);
@@ -756,8 +722,7 @@ function render() {
     if (hasSearch && !list.length) return "";
     const treeData = treeContext ? ` data-tree-heading-id="${escapeHtml(treeContext.headingId)}" data-tree-group-index="${treeContext.groupIndex}"` : "";
     const order = treeContext ? "" : ` style="order:${category.active ? (Number(category.order) || 0) : 100000 + (Number(category.order) || 0)}"`;
-    const restaurantCategory = catalogTypeOf(category) === "restaurant";
-    return `<article class="category-card ${treeContext ? "nested-category-card" : ""} ${restaurantCategory ? "restaurant-category" : ""} ${openCategories.has(category.id) ? "open" : ""} ${category.active ? "" : "inactive"}" data-category-id="${escapeHtml(category.id)}"${treeData}${order}><div class="category-head"><span class="drag-handle" data-drag-kind="category" data-drag-id="${escapeHtml(category.id)}" title="اسحب لتغيير الترتيب">⠿</span><div class="category-copy"><strong>${escapeHtml(category.nameAr)}${restaurantCategory ? ` <span class="catalog-type-badge">مطعم</span>` : ""}</strong><small>${escapeHtml(category.nameEn)}</small></div><span class="count-badge">${list.length} منتج</span><div class="category-actions">${toggleButton("category", category.id, category.active)}<button data-add-product="${escapeHtml(category.id)}">إضافة منتج</button><button data-duplicate-category="${escapeHtml(category.id)}">نسخ</button><button data-edit-category="${escapeHtml(category.id)}">تعديل</button><button class="delete" data-delete-category="${escapeHtml(category.id)}">حذف</button></div><span class="chevron">⌄</span></div><div class="products">${list.length ? list.map(product => `<div class="product-row ${product.active ? "" : "inactive"}" data-product-id="${escapeHtml(product.id)}" data-category-id="${escapeHtml(category.id)}"><span class="drag-handle" data-drag-kind="product" data-drag-id="${escapeHtml(product.id)}" data-drag-category="${escapeHtml(category.id)}" title="اسحب لتغيير الترتيب">⠿</span><div class="product-main"><img src="${escapeHtml(imageSource(product))}" alt="" loading="lazy"><div class="product-copy"><strong>${escapeHtml(product.name || "منتج بلا اسم")}</strong><small>${escapeHtml(product.nameEn || "No English name")}</small></div></div><span class="price">${Number(product.price).toFixed(3)} د.ك</span>${product.inventory?.enabled ? `<span class="count-badge">المخزون: ${Number(product.inventory.quantity || 0)}</span>` : ""}<div class="product-actions">${toggleButton("product", product.id, product.active)}${availabilityButtons(product)}${newArrivalToggle(product)}<button data-duplicate-product="${escapeHtml(product.id)}">تكرار</button><button data-edit-product="${escapeHtml(product.id)}">تعديل</button><button class="remove-from-category" data-remove-product-category="${escapeHtml(product.id)}" title="إزالة المنتج من القسم فقط">−</button><button class="delete" data-delete-product="${escapeHtml(product.id)}">حذف</button></div></div>`).join("") : `<div class="empty">لا توجد منتجات في هذا القسم</div>`}</div></article>`;
+    return `<article class="category-card ${treeContext ? "nested-category-card" : ""} ${openCategories.has(category.id) ? "open" : ""} ${category.active ? "" : "inactive"}" data-category-id="${escapeHtml(category.id)}"${treeData}${order}><div class="category-head"><span class="drag-handle" data-drag-kind="category" data-drag-id="${escapeHtml(category.id)}" title="اسحب لتغيير الترتيب">⠿</span><div class="category-copy"><strong>${escapeHtml(category.nameAr)}</strong><small>${escapeHtml(category.nameEn)}</small></div><span class="count-badge">${list.length} منتج</span><div class="category-actions">${toggleButton("category", category.id, category.active)}<button data-add-product="${escapeHtml(category.id)}">إضافة منتج</button><button data-duplicate-category="${escapeHtml(category.id)}">نسخ</button><button data-edit-category="${escapeHtml(category.id)}">تعديل</button><button class="delete" data-delete-category="${escapeHtml(category.id)}">حذف</button></div><span class="chevron">⌄</span></div><div class="products">${list.length ? list.map(product => `<div class="product-row ${product.active ? "" : "inactive"}" data-product-id="${escapeHtml(product.id)}" data-category-id="${escapeHtml(category.id)}"><span class="drag-handle" data-drag-kind="product" data-drag-id="${escapeHtml(product.id)}" data-drag-category="${escapeHtml(category.id)}" title="اسحب لتغيير الترتيب">⠿</span><div class="product-main"><img src="${escapeHtml(imageSource(product))}" alt="" loading="lazy"><div class="product-copy"><strong>${escapeHtml(product.name || "منتج بلا اسم")}</strong><small>${escapeHtml(product.nameEn || "No English name")}</small></div></div><span class="price">${Number(product.price).toFixed(3)} د.ك</span>${product.inventory?.enabled ? `<span class="count-badge">المخزون: ${Number(product.inventory.quantity || 0)}</span>` : ""}<div class="product-actions">${toggleButton("product", product.id, product.active)}${availabilityButtons(product)}${newArrivalToggle(product)}<button data-duplicate-product="${escapeHtml(product.id)}">تكرار</button><button data-edit-product="${escapeHtml(product.id)}">تعديل</button><button class="remove-from-category" data-remove-product-category="${escapeHtml(product.id)}" title="إزالة المنتج من القسم فقط">−</button><button class="delete" data-delete-product="${escapeHtml(product.id)}">حذف</button></div></div>`).join("") : `<div class="empty">لا توجد منتجات في هذا القسم</div>`}</div></article>`;
   };
   const headingMarkup = currentHeadings.map(item => {
     const subheadings = Array.isArray(item.subheadings) ? item.subheadings : [];
@@ -878,7 +843,7 @@ function saveToالخادم() {
 function buildCatalogPayload() {
   normalizeData();
   return {
-    categories: categories.map((category, index) => ({ ...category, order: index + 1 })), headings, restaurantEnabled,
+    categories: categories.map((category, index) => ({ ...category, order: index + 1 })), headings,
     products: downloadableProducts(), deliveryAreas: deliveryAreas.map((area, index) => ({ ...area, name: area.nameAr, order: index + 1 })),
     appearance: catalogAppearancePayload(), advertisement: normalizeAdvertisement(advertisement), productFilters, covers, precautionQuestions, newArrivalsEnabled, ...(qualityStrip ? { qualityStrip } : {}),
     ...(toastPreparationMigrationComplete ? { toastPreparationMigrationV1: true } : {}),
@@ -994,8 +959,6 @@ async function writeCatalog() {
   if (!currentAdmin || !adminToken) throw new Error("سجّل الدخول بحساب الإدارة أولاً");
   if (!catalogLoaded) throw new Error("الكتالوج ما تحمّل من الخادم؛ حدّث الصفحة قبل الحفظ");
   const seq = catalogDirtySeq;
-  // منتج المخبز ونسخته في المطعم: الاسم والسعر والصور والوصف والخيارات تبقى نفسها بالاثنين.
-  if (window.RestaurantTwins && catalogBasePayload && window.RestaurantTwins.syncProductTwins(products, catalogBasePayload.products)) render();
   let payload = buildCatalogPayload();
   writeCatalogDraft(payload);
   $("#saveState").textContent = "جارٍ الحفظ في الخادم…";
@@ -1041,8 +1004,8 @@ function renderDeliveryAreas() {
     <article class="delivery-area-card" data-delivery-area-id="${escapeHtml(area.id)}">
       <div class="delivery-area-names"><strong>${escapeHtml(area.nameAr)}</strong><small dir="ltr">${escapeHtml(area.nameEn)}</small></div>
       <div class="delivery-area-prices">
-        <label class="delivery-area-price">🥖 توصيل المخبز د.ك<input type="number" min="0" step="0.001" value="${Number(area.price).toFixed(3)}" data-delivery-area-price="${escapeHtml(area.id)}"></label>
-        <label class="delivery-area-price restaurant">🍽️ توصيل المطعم د.ك<input type="number" min="0" step="0.001" value="${area.restaurantPrice != null ? Number(area.restaurantPrice).toFixed(3) : ""}" placeholder="${Number(area.price).toFixed(3)}" data-delivery-area-restaurant-price="${escapeHtml(area.id)}"></label>
+        <label class="delivery-area-price">سعر التوصيل د.ك<input type="number" min="0" step="0.001" value="${Number(area.price).toFixed(3)}" data-delivery-area-price="${escapeHtml(area.id)}"></label>
+        <label class="delivery-area-price">الطلب يروح إلى<select data-delivery-area-branch="${escapeHtml(area.id)}"><option value="hawalli" ${area.branch === "abu" ? "" : "selected"}>فرع حولي</option><option value="abu" ${area.branch === "abu" ? "selected" : ""}>فرع أبو الحصانية</option></select></label>
       </div>
       <div class="delivery-area-actions"><button class="secondary" data-edit-delivery-area="${escapeHtml(area.id)}">تعديل الاسم</button><button class="delete" data-delete-delivery-area="${escapeHtml(area.id)}">حذف</button></div>
     </article>`).join("") : `<div class="empty">لا توجد مناطق مطابقة للبحث</div>`;
@@ -1054,7 +1017,7 @@ function openDeliveryAreaDialog(area = null) {
   $("#deliveryAreaNameAr").value = area?.nameAr || "";
   $("#deliveryAreaNameEn").value = area?.nameEn || "";
   $("#deliveryAreaPrice").value = area?.price ?? "";
-  $("#deliveryAreaRestaurantPrice").value = area?.restaurantPrice ?? "";
+  $("#deliveryAreaBranch").value = area?.branch === "abu" ? "abu" : "hawalli";
   $("#deliveryAreaDialog").showModal();
 }
 
@@ -1065,10 +1028,7 @@ function saveDeliveryArea(event) {
   const nameEn = clean($("#deliveryAreaNameEn").value);
   const price = Number($("#deliveryAreaPrice").value);
   if (!nameAr || !nameEn || !Number.isFinite(price) || price < 0) return;
-  const restaurantRaw = clean($("#deliveryAreaRestaurantPrice").value);
-  const restaurantPrice = restaurantRaw === "" ? null : Number(restaurantRaw);
-  if (restaurantPrice != null && (!Number.isFinite(restaurantPrice) || restaurantPrice < 0)) return;
-  const next = { id: id || `area-${Date.now().toString(36)}`, nameAr, nameEn, name: nameAr, price, ...(restaurantPrice != null ? { restaurantPrice } : {}), order: id ? deliveryAreas.find(area => area.id === id)?.order : deliveryAreas.length + 1 };
+  const next = { id: id || `area-${Date.now().toString(36)}`, nameAr, nameEn, name: nameAr, price, branch: $("#deliveryAreaBranch").value === "abu" ? "abu" : "hawalli", order: id ? deliveryAreas.find(area => area.id === id)?.order : deliveryAreas.length + 1 };
   const index = deliveryAreas.findIndex(area => area.id === id);
   if (index >= 0) deliveryAreas[index] = next; else deliveryAreas.push(next);
   deliveryAreas = normalizeDeliveryAreas(deliveryAreas);
@@ -1134,7 +1094,6 @@ function openCategoryDialog(category = null) {
   $("#categoryId").value = category?.id || "";
   $("#categoryNameAr").value = category?.nameAr || "";
   $("#categoryNameEn").value = category?.nameEn || "";
-  $("#categoryCatalogType").value = category ? catalogTypeOf(category) : "bakery";
   $("#categoryProductLayout").value = ["grid", "list"].includes(category?.productLayout) ? category.productLayout : "";
   $("#categorySectionImageUrl").value = category?.sectionImage || "";
   $("#categorySectionImage").value = "";
@@ -1172,7 +1131,6 @@ async function saveCategory(event) {
   const nameAr = clean($("#categoryNameAr").value);
   const nameEn = clean($("#categoryNameEn").value);
   if (!nameAr || !nameEn) return toast("اكتب اسم القسم باللغتين");
-  const catalogType = $("#categoryCatalogType").value === "restaurant" ? "restaurant" : "bakery";
   const productLayout = ["grid", "list"].includes($("#categoryProductLayout").value) ? $("#categoryProductLayout").value : "";
   const id = existingId || `category-${Date.now().toString(36)}`;
   const storedImage = existingId ? clean(categories.find(item => item.id === existingId)?.sectionImage) : "";
@@ -1190,9 +1148,9 @@ async function saveCategory(event) {
   }
   if (existingId) {
     const category = categories.find((item) => item.id === existingId);
-    if (category) Object.assign(category, { nameAr, nameEn, sectionImage, catalogType, productLayout });
+    if (category) Object.assign(category, { nameAr, nameEn, sectionImage, productLayout });
   } else {
-    categories.push({ id, nameAr, nameEn, sectionImage, catalogType, productLayout, active: true, order: categories.length + 1 });
+    categories.push({ id, nameAr, nameEn, sectionImage, productLayout, active: true, order: categories.length + 1 });
     openCategories.add(id);
   }
   $("#categoryDialog").close();
@@ -1703,7 +1661,6 @@ function saveProduct(event) {
   }
   const payload = {
     category: categoryId,
-    catalogType: categoryId ? catalogTypeOf(categories.find(category => category.id === categoryId)) : activeCatalogType,
     name,
     nameEn,
     badgeAr: clean($("#productBadgeAr").value),
@@ -1767,7 +1724,6 @@ function duplicateProduct(productId) {
 function duplicateCategory(categoryId) {
   const source = categories.find(category => category.id === categoryId);
   if (!source) return;
-  const catalogType = catalogTypeOf(source);
   const sourceProducts = categoryProducts(source.id);
   const insertOrder = Number(source.order) + 1;
   categories.forEach(category => {
@@ -2578,7 +2534,7 @@ async function initializeAdmin() {
 
 $("#addCategory").addEventListener("click", () => openCategoryDialog());
 $("#addHeading").addEventListener("click", () => { $("#headingNameAr").value = ""; $("#headingNameEn").value = ""; $("#headingDialog").showModal(); });
-$("#headingForm").addEventListener("submit", event => { event.preventDefault(); const nameAr = clean($("#headingNameAr").value), nameEn = clean($("#headingNameEn").value); if (!nameAr || !nameEn) return toast("اكتب اسم العنوان باللغتين"); headings.push({ id: `heading-${Date.now().toString(36)}`, nameAr, nameEn, catalogType: activeCatalogType, order: Math.max(0, ...scopedCategories().map(item => Number(item.order) || 0), ...headings.slice().map(item => Number(item.order) || 0)) + 1, categoryIds: [], subheadings: [] }); $("#headingDialog").close(); markDirty(); render(); });
+$("#headingForm").addEventListener("submit", event => { event.preventDefault(); const nameAr = clean($("#headingNameAr").value), nameEn = clean($("#headingNameEn").value); if (!nameAr || !nameEn) return toast("اكتب اسم العنوان باللغتين"); headings.push({ id: `heading-${Date.now().toString(36)}`, nameAr, nameEn, order: Math.max(0, ...scopedCategories().map(item => Number(item.order) || 0), ...headings.slice().map(item => Number(item.order) || 0)) + 1, categoryIds: [], subheadings: [] }); $("#headingDialog").close(); markDirty(); render(); });
 $("#headingLinkForm").addEventListener("submit", event => { event.preventDefault(); const heading = headings.find(item => item.id === editingHeadingId); if (!heading) return; const hasSubheadings = $("#enableSubheadings").checked; heading.subheadings = hasSubheadings ? editingSubheadings : []; heading.categoryIds = hasSubheadings ? [] : $$("#headingCategoryChoices input:checked").map(input => input.value); $("#headingLinkDialog").close(); markDirty(); render(); toast("تم ربط الأقسام بالعنوان"); });
 function renderSubheadingColumns() { $("#subheadingColumns").innerHTML = editingSubheadings.map((subheading, index) => { const selected = (subheading.categoryIds || []).map(id => scopedCategories().find(category => category.id === id)).filter(Boolean); return `<section class="subheading-column"><header><span>${escapeHtml(subheading.nameAr)}</span><span><button type="button" data-move-subheading="${index}" data-subdirection="up">↑</button><button type="button" data-move-subheading="${index}" data-subdirection="down">↓</button><button type="button" data-remove-subheading="${index}">×</button></span></header><strong>ترتيب الأقسام المختارة</strong>${selected.map((category, categoryIndex) => `<div class="subheading-sort-row"><span>${escapeHtml(category.nameAr)}</span><button type="button" data-move-subcategory="${index}" data-category-direction="up" data-category-index="${categoryIndex}">↑</button><button type="button" data-move-subcategory="${index}" data-category-direction="down" data-category-index="${categoryIndex}">↓</button></div>`).join("")}${scopedCategories().map(category => `<label><input type="checkbox" value="${escapeHtml(category.id)}" ${(subheading.categoryIds || []).includes(category.id) ? "checked" : ""} data-subheading-category="${index}"> ${escapeHtml(category.nameAr)}</label>`).join("")}</section>`; }).join(""); }
 $("#enableSubheadings").addEventListener("change", event => { $("#subheadingEditor").classList.toggle("hidden", !event.target.checked); $("#directHeadingLink").classList.toggle("hidden", event.target.checked); });
@@ -2586,15 +2542,6 @@ $("#openHeadingSections").addEventListener("click", () => $("#headingCategoryCho
 $("#addSubheading").addEventListener("click", () => { const nameAr = clean($("#subheadingNameAr").value), nameEn = clean($("#subheadingNameEn").value); if (!nameAr || !nameEn) return toast("اكتب اسم العنوان الفرعي باللغتين"); editingSubheadings.push({ id: `subheading-${Date.now().toString(36)}`, nameAr, nameEn, categoryIds: [] }); $("#subheadingNameAr").value=""; $("#subheadingNameEn").value=""; renderSubheadingColumns(); });
 $("#subheadingColumns").addEventListener("change", event => { const input = event.target.closest("[data-subheading-category]"); if (!input) return; const subheading = editingSubheadings[Number(input.dataset.subheadingCategory)]; if (!subheading) return; const id = input.value; subheading.categoryIds = subheading.categoryIds || []; subheading.categoryIds = input.checked ? [...new Set([...subheading.categoryIds, id])] : subheading.categoryIds.filter(item => item !== id); });
 $("#subheadingColumns").addEventListener("click", event => { const categoryMove = event.target.closest("[data-move-subcategory]"); if (categoryMove) { const subheading = editingSubheadings[Number(categoryMove.dataset.moveSubcategory)], index = Number(categoryMove.dataset.categoryIndex), next = index + (categoryMove.dataset.categoryDirection === "up" ? -1 : 1); if (subheading && next >= 0 && next < subheading.categoryIds.length) [subheading.categoryIds[index], subheading.categoryIds[next]] = [subheading.categoryIds[next], subheading.categoryIds[index]]; renderSubheadingColumns(); return; } const move = event.target.closest("[data-move-subheading]"); if (move) { const index = Number(move.dataset.moveSubheading), next = index + (move.dataset.subdirection === "up" ? -1 : 1); if (next >= 0 && next < editingSubheadings.length) [editingSubheadings[index], editingSubheadings[next]] = [editingSubheadings[next], editingSubheadings[index]]; renderSubheadingColumns(); return; } const button = event.target.closest("[data-remove-subheading]"); if (!button) return; editingSubheadings.splice(Number(button.dataset.removeSubheading), 1); renderSubheadingColumns(); });
-$("#catalogScope").addEventListener("change", event => {
-  activeCatalogType = event.target.value === "restaurant" ? "restaurant" : "bakery";
-  appearance = catalogAppearances[activeCatalogType];
-  productSearch = "";
-  $("#productSearch").value = "";
-  render();
-  renderAppearanceSettings();
-});
-$("#restaurantEnabled").addEventListener("change", event => { restaurantEnabled = event.target.checked; $("#restaurantEnabledLabel").textContent = restaurantEnabled ? "مفعّل" : "مغلق"; markDirty("تم تعديل ظهور أصناف المطعم — جارٍ الحفظ"); });
 $("#productSearch").addEventListener("input", event => { productSearch = event.target.value; render(); });
 $("#addProduct").addEventListener("click", () => openProductDialog());
 function setMoreActionsOpen(open) {
@@ -2804,18 +2751,12 @@ $("#deliveryAreaList").addEventListener("click", event => {
   markDirty("تم حذف منطقة التوصيل — جارٍ الحفظ");
 });
 $("#deliveryAreaList").addEventListener("change", event => {
-  const restaurantInput = event.target.closest("[data-delivery-area-restaurant-price]");
-  if (restaurantInput) {
-    const area = deliveryAreas.find(item => item.id === restaurantInput.dataset.deliveryAreaRestaurantPrice);
+  const branchInput = event.target.closest("[data-delivery-area-branch]");
+  if (branchInput) {
+    const area = deliveryAreas.find(item => item.id === branchInput.dataset.deliveryAreaBranch);
     if (!area) return;
-    const raw = clean(restaurantInput.value);
-    if (raw === "") delete area.restaurantPrice;
-    else {
-      const value = Number(raw);
-      if (!Number.isFinite(value) || value < 0) return renderDeliveryAreas();
-      area.restaurantPrice = value;
-    }
-    return markDirty("تم تعديل سعر توصيل المطعم — جارٍ الحفظ");
+    area.branch = branchInput.value === "abu" ? "abu" : "hawalli";
+    return markDirty(`طلبات ${area.nameAr} تروح إلى ${area.branch === "abu" ? "فرع أبو الحصانية" : "فرع حولي"} — جارٍ الحفظ`);
   }
   const input = event.target.closest("[data-delivery-area-price]");
   if (!input) return;
